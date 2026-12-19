@@ -20,6 +20,7 @@ package io.microsphere.logging.log4j2.appender;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.layout.PatternLayout;
+import org.apache.logging.log4j.core.time.MutableInstant;
 import org.apache.logging.log4j.message.SimpleMessage;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,6 @@ import static io.microsphere.logging.log4j2.appender.InMemoryAppender.LOG_EVENTS
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.NAME;
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.PROPERTY_NAME_PREFIX;
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.findInMemoryAppender;
-import static java.lang.Thread.sleep;
 import static org.apache.logging.log4j.Level.INFO;
 import static org.apache.logging.log4j.core.impl.Log4jLogEvent.newBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -112,7 +112,7 @@ class InMemoryAppenderTest {
     }
 
     @Test
-    void testMaxCapacity() throws InterruptedException {
+    void testMaxCapacity() {
         InMemoryAppender appender = new InMemoryAppender();
         assertEquals(99999, appender.getMaxCapacity());
         appender.setMaxCapacity(1);
@@ -130,8 +130,60 @@ class InMemoryAppenderTest {
         assertTrue(target.events.contains(event2));
     }
 
-    private static LogEvent newEvent(String message) throws InterruptedException {
-        sleep(50L);
+    @Test
+    void testAppendEventsWithIdenticalTimestamps() {
+        // Regression test: distinct events with identical timestamps must NOT be
+        // treated as duplicates and silently dropped
+        InMemoryAppender source = new InMemoryAppender();
+
+        MutableInstant instant = new MutableInstant();
+        instant.initFromEpochMilli(1000L, 0);
+
+        LogEvent event1 = newBuilder()
+                .setLoggerName("test.logger")
+                .setLoggerFqcn(InMemoryAppenderTest.class.getName())
+                .setLevel(INFO)
+                .setMessage(new SimpleMessage("message-1"))
+                .setInstant(instant)
+                .build();
+        LogEvent event2 = newBuilder()
+                .setLoggerName("test.logger")
+                .setLoggerFqcn(InMemoryAppenderTest.class.getName())
+                .setLevel(INFO)
+                .setMessage(new SimpleMessage("message-2"))
+                .setInstant(instant)
+                .build();
+
+        source.append(event1);
+        source.append(event2);
+
+        CollectingAppender target = new CollectingAppender();
+        source.transfer(target);
+
+        assertEquals(2, target.events.size(), "distinct events with identical timestamps must both be recorded");
+        assertTrue(target.events.contains(event1));
+        assertTrue(target.events.contains(event2));
+    }
+
+    @Test
+    void testShrunkCapacityEvictsExcessEvents() {
+        InMemoryAppender appender = new InMemoryAppender();
+        appender.setMaxCapacity(3);
+        appender.append(newEvent("message-1"));
+        appender.append(newEvent("message-2"));
+        appender.append(newEvent("message-3"));
+        appender.setMaxCapacity(1);
+
+        LogEvent latest = newEvent("message-4");
+        appender.append(latest);
+
+        CollectingAppender target = new CollectingAppender();
+        appender.transfer(target);
+        assertEquals(1, target.events.size(), "shrinking the capacity must evict the excess events");
+        assertTrue(target.events.contains(latest));
+    }
+
+    private static LogEvent newEvent(String message) {
         return newBuilder()
                 .setLoggerName("test.logger")
                 .setLoggerFqcn(InMemoryAppenderTest.class.getName())

@@ -125,9 +125,12 @@ class Log4j2UtilsTest {
             Log4j2Utils.setLoggerLevel(logger, "ERROR");
             assertEquals(Level.ERROR, Log4j2Utils.getLevel(logger));
 
-            // null string -> toLevel(null) => DEBUG
+            // null string -> the level is inherited from the nearest ancestor
             Log4j2Utils.setLoggerLevel(logger, (String) null);
-            assertEquals(Level.DEBUG, Log4j2Utils.getLevel(logger));
+            assertEquals(INFO, Log4j2Utils.getLevel(logger));
+
+            // invalid level string -> IllegalArgumentException
+            assertThrows(IllegalArgumentException.class, () -> setLoggerLevel(logger, "BOGUS"));
 
             // null logger branches
             assertNull(Log4j2Utils.getLevel((Logger) null));

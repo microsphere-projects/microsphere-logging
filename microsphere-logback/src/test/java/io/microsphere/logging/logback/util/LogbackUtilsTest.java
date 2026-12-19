@@ -78,7 +78,29 @@ class LogbackUtilsTest {
     @Test
     void testSetLoggerLevel() {
         setLoggerLevel((Logger) null, "DEBUG");
+        setLoggerLevel((Logger) null, (String) null);
         assertLoggerLevel("io.microsphere.logging.logback.util.LoggerUtils", "DEBUG");
+    }
+
+    @Test
+    void testSetLoggerLevelWithNullAndInvalidLevelString() {
+        String loggerName = "io.microsphere.logging.logback.util.LoggerUtils";
+        Logger logger = getLogger(loggerName);
+        Level oldLevel = logger.getLevel();
+        try {
+            // null level string -> the level is inherited from the nearest ancestor
+            setLoggerLevel(logger, (String) null);
+            assertNull(logger.getLevel());
+            assertEquals(TRACE, getLevel(loggerName));
+
+            setLoggerLevel(logger, "ERROR");
+            assertEquals(Level.ERROR, logger.getLevel());
+
+            // invalid level string -> IllegalArgumentException
+            assertThrows(IllegalArgumentException.class, () -> setLoggerLevel(logger, "BOGUS"));
+        } finally {
+            logger.setLevel(oldLevel);
+        }
     }
 
     void assertLoggerLevel(String loggerName, String levelString) {

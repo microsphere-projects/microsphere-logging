@@ -23,6 +23,8 @@ import io.microsphere.logging.Logging;
 import java.util.List;
 import java.util.logging.LoggingMXBean;
 
+import static io.microsphere.util.Assert.assertNotNull;
+
 /**
  * {@link LoggingMXBean} Adapter based on the {@link Logging} delegate.
  *
@@ -48,6 +50,7 @@ public class LoggingMXBeanAdapter implements LoggingMXBean, DelegatingWrapper {
      *
      */
     public LoggingMXBeanAdapter(Logging logging) {
+        assertNotNull(logging, () -> "The 'logging' must not be null");
         this.logging = logging;
     }
 
@@ -144,6 +147,10 @@ public class LoggingMXBeanAdapter implements LoggingMXBean, DelegatingWrapper {
 
     /**
      * {@inheritDoc}
+     * <p>
+     * This adapter is only equal to another {@link LoggingMXBeanAdapter} wrapping an
+     * equal {@link Logging} delegate, which keeps {@code equals()} symmetric: an adapter
+     * is never equal to the raw {@link Logging} instance it wraps.
      *
      * <h3>Example Usage</h3>
      * <pre>{@code
@@ -158,13 +165,10 @@ public class LoggingMXBeanAdapter implements LoggingMXBean, DelegatingWrapper {
         if (this == obj) {
             return true;
         }
-        if (obj == null) {
+        if (!(obj instanceof LoggingMXBeanAdapter)) {
             return false;
         }
-        if (obj instanceof LoggingMXBeanAdapter) {
-            return this.logging.equals(((LoggingMXBeanAdapter) obj).logging);
-        }
-        return this.logging.equals(obj);
+        return this.logging.equals(((LoggingMXBeanAdapter) obj).logging);
     }
 
     /**

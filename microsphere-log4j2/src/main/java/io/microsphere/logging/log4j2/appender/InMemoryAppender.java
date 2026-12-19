@@ -24,10 +24,11 @@ import org.apache.logging.log4j.core.Layout;
 import org.apache.logging.log4j.core.LogEvent;
 
 import java.io.Serializable;
-import java.util.concurrent.ConcurrentSkipListSet;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 
 import static io.microsphere.annotation.ConfigurationProperty.SYSTEM_PROPERTIES_SOURCE;
-import static io.microsphere.logging.log4j2.LogEventComparator.INSTANCE;
 import static io.microsphere.logging.log4j2.constants.PropertyConstants.MICROSPHERE_LOG4J2_APPENDER_PROPERTY_NAME_PREFIX;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.findAppender;
 import static java.lang.Integer.parseInt;
@@ -62,7 +63,18 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
      */
     public static final String DEFAULT_LOG_EVENTS_MAX_CAPACITY = "99999";
 
-    private final ConcurrentSkipListSet<LogEvent> logEvents = new ConcurrentSkipListSet<>(INSTANCE);
+    /**
+     * The recorded log events, kept in insertion order. The queue is guarded by {@link #mutex}
+     * so that the capacity check and the eviction are atomic, and membership is determined by
+     * insertion identity rather than the events' timestamps (distinct events with identical
+     * timestamps must not be treated as duplicates).
+     */
+    private final ArrayDeque<LogEvent> logEvents = new ArrayDeque<>();
+
+    /**
+     * The mutex guarding {@link #logEvents} mutations (append / transfer / stop).
+     */
+    private final Object mutex = new Object();
 
     /**
      * The maximum capacity of log events to be recorded in memory. When the capacity is exceeded, the oldest log event will be evicted.
@@ -73,7 +85,7 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
             defaultValue = DEFAULT_LOG_EVENTS_MAX_CAPACITY,
             source = SYSTEM_PROPERTIES_SOURCE
     )
-    private int maxCapacity = parseInt(getProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, DEFAULT_LOG_EVENTS_MAX_CAPACITY));
+    private volatile int maxCapacity = parseInt(getProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, DEFAULT_LOG_EVENTS_MAX_CAPACITY));
 
     /**
      * Sets the maximum capacity of log events to be recorded in memory. When the capacity is exceeded, the oldest log event will be evicted.
@@ -124,10 +136,17 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
      */
     @Override
     public void append(LogEvent event) {
-        if (logEvents.size() >= maxCapacity) {
-            logEvents.pollFirst();  // Evict oldest
+        if (event == null || maxCapacity < 1) {
+            return;
         }
-        logEvents.add(event);
+        synchronized (mutex) {
+            // Evict the oldest events while at (or above) capacity - the loop also handles
+            // a capacity that was shrunk after events were recorded
+            while (!logEvents.isEmpty() && logEvents.size() >= maxCapacity) {
+                logEvents.pollFirst();
+            }
+            logEvents.addLast(event);
+        }
     }
 
     /**
@@ -257,7 +276,9 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
     @Override
     public void stop() {
         super.stop();
-        this.logEvents.clear();
+        synchronized (mutex) {
+            this.logEvents.clear();
+        }
     }
 
     /**
@@ -276,8 +297,18 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
      *
      */
     public void transfer(Appender appender) {
-        LogEvent logEvent;
-        while ((logEvent = logEvents.pollFirst()) != null) {
+        if (appender == null) {
+            return;
+        }
+        List<LogEvent> events;
+        synchronized (mutex) {
+            if (logEvents.isEmpty()) {
+                return;
+            }
+            events = new ArrayList<>(logEvents);
+            logEvents.clear();
+        }
+        for (LogEvent logEvent : events) {
             appender.append(logEvent);
         }
     }
