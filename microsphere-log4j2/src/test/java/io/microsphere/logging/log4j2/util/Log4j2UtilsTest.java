@@ -66,6 +66,23 @@ class Log4j2UtilsTest {
     }
 
     @Test
+    void testAsCoreLoggerContext() {
+        // The active Log4j2 provider is the core one in the test environment
+        LoggerContext coreContext = getLoggerContext();
+        assertSame(coreContext, Log4j2Utils.asCoreLoggerContext(coreContext));
+
+        // A non-core org.apache.logging.log4j.spi.LoggerContext must fail fast with a descriptive message
+        org.apache.logging.log4j.spi.LoggerContext simpleContext = new org.apache.logging.log4j.simple.SimpleLoggerContext();
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> Log4j2Utils.asCoreLoggerContext(simpleContext));
+        assertTrue(error.getMessage().contains(simpleContext.getClass().getName()));
+
+        // A null context must fail fast as well
+        error = assertThrows(IllegalStateException.class, () -> Log4j2Utils.asCoreLoggerContext(null));
+        assertTrue(error.getMessage().contains("null"));
+    }
+
+    @Test
     void testGetLogger() {
         assertNotNull(getLogger("test"));
         assertNotNull(getLogger(Log4j2UtilsTest.class));

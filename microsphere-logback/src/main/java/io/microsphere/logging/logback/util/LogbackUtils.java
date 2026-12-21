@@ -38,7 +38,7 @@ public abstract class LogbackUtils {
 
     static final LoggerContext loggerContext = requireLogbackContext(getILoggerFactory());
 
-    private static LoggerContext requireLogbackContext(ILoggerFactory factory) {
+    static LoggerContext requireLogbackContext(ILoggerFactory factory) {
         if (factory instanceof LoggerContext) {
             return (LoggerContext) factory;
         }

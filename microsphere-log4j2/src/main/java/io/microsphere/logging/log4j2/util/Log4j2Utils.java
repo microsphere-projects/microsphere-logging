@@ -197,7 +197,19 @@ public abstract class Log4j2Utils implements Utils {
      */
     @Nonnull
     public static LoggerContext getLoggerContext() {
-        org.apache.logging.log4j.spi.LoggerContext context = LogManager.getContext(false);
+        return asCoreLoggerContext(LogManager.getContext(false));
+    }
+
+    /**
+     * Casts the given {@link org.apache.logging.log4j.spi.LoggerContext} to the core
+     * {@link LoggerContext}, failing fast when the active Log4j2 provider is not the core one.
+     *
+     * @param context the {@link org.apache.logging.log4j.spi.LoggerContext} to cast, may be {@code null}
+     * @return the core {@link LoggerContext}
+     * @throws IllegalStateException if the given context is not a core {@link LoggerContext}
+     */
+    @Nonnull
+    static LoggerContext asCoreLoggerContext(org.apache.logging.log4j.spi.LoggerContext context) {
         if (context instanceof LoggerContext) {
             return (LoggerContext) context;
         }

@@ -117,6 +117,66 @@ class InMemoryAppenderTest {
     }
 
     @Test
+    void testAppendWithMaxCapacityBelowOneIsIgnored() {
+        InMemoryAppender source = new InMemoryAppender();
+        CollectingAppender target = new CollectingAppender();
+
+        source.start();
+        source.setMaxCapacity(0);
+        source.append(newEvent("message"));
+
+        source.transfer(target);
+        assertEquals(0, target.events.size(), "append() must be ignored when maxCapacity is below 1");
+    }
+
+    @Test
+    void testAppendNullEventIsIgnored() {
+        InMemoryAppender source = new InMemoryAppender();
+        CollectingAppender target = new CollectingAppender();
+
+        source.start();
+        source.append(null);
+
+        source.transfer(target);
+        assertEquals(0, target.events.size(), "append(null) must be ignored");
+    }
+
+    @Test
+    void testTransferToNullAppenderIsNoOp() {
+        InMemoryAppender source = new InMemoryAppender();
+        source.start();
+
+        source.append(newEvent("message-1"));
+
+        // transfer(null) must be a no-op instead of throwing a NullPointerException
+        source.transfer(null);
+
+        // The recorded events are kept - only a real transfer clears them
+        CollectingAppender target = new CollectingAppender();
+        source.transfer(target);
+        assertEquals(1, target.events.size());
+    }
+
+    @Test
+    void testParseMaxCapacity() {
+        // Default when the property is absent
+        System.clearProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME);
+        assertEquals(99999, InMemoryAppender.parseMaxCapacity());
+
+        // Valid property value
+        System.setProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, "123");
+        try {
+            assertEquals(123, InMemoryAppender.parseMaxCapacity());
+
+            // Invalid property value falls back to the default (with a status-log warning)
+            System.setProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, "not-a-number");
+            assertEquals(99999, InMemoryAppender.parseMaxCapacity());
+        } finally {
+            System.clearProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME);
+        }
+    }
+
+    @Test
     void testFindInMemoryAppenderWithoutConfiguration() {
         // In plain unit test context, this may be null unless explicitly configured.
         // The purpose is to execute static method path for coverage.

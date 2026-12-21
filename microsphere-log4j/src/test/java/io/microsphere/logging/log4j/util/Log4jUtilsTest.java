@@ -79,6 +79,7 @@ class Log4jUtilsTest {
     void testSetLoggerLevel() {
         setLoggerLevel((Logger) null, "DEBUG");
         setLoggerLevel((Logger) null, (String) null);
+        setLoggerLevel((Logger) null, (Level) null);
         assertLoggerLevel("io.microsphere.logging.log4j.util.LoggerUtils", "DEBUG");
     }
 

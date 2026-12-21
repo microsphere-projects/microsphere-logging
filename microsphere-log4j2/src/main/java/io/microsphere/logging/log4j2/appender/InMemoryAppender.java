@@ -94,7 +94,7 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
      * {@value #DEFAULT_LOG_EVENTS_MAX_CAPACITY} default (with a status-log warning) when the
      * property value is not a valid integer - instead of failing class initialization.
      */
-    private static int parseMaxCapacity() {
+    static int parseMaxCapacity() {
         String value = getProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, DEFAULT_LOG_EVENTS_MAX_CAPACITY);
         try {
             return parseInt(value);

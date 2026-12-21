@@ -26,6 +26,7 @@ import org.apache.logging.log4j.core.appender.FileAppender;
 import org.apache.logging.log4j.core.config.Configuration;
 import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.impl.Log4jLogEvent;
+import org.apache.logging.log4j.core.impl.MutableLogEvent;
 import org.apache.logging.log4j.core.layout.ByteBufferDestination;
 import org.apache.logging.log4j.message.SimpleMessage;
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -83,6 +85,13 @@ class SmartFileAppenderLayoutTest {
 
             context.updateLoggers();
 
+            // Instantiate the loggers first - LoggerContext.getLoggers() only returns the loggers
+            // that have actually been created, so the layout's constructor snapshot (and the
+            // appender selection logic) only runs when they exist
+            org.apache.logging.log4j.core.Logger rootLogger = context.getRootLogger();
+            org.apache.logging.log4j.core.Logger childLogger = context.getLogger("a.b.c");
+            org.apache.logging.log4j.core.Logger orphanLogger = context.getLogger("x.y.z");
+
             SmartFileAppenderLayout<Serializable> layout = new SmartFileAppenderLayout<>(context);
 
             assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.getFooter(), layout.getFooter());
@@ -90,16 +99,24 @@ class SmartFileAppenderLayoutTest {
             assertEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.getContentType(), layout.getContentType());
             assertEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.getContentFormat(), layout.getContentFormat());
 
+            // The root logger's own event selects the root file appender layout
+            LogEvent rootEvent = event("", "root-message");
+            assertEquals("ROOT", String.valueOf(layout.toSerializable(rootEvent)));
+
+            // The child logger only carries the InMemory appender - after it is filtered out,
+            // the selection recurses to the parent (root) and selects its file appender layout
             LogEvent childEvent = event("a.b.c", "m1");
-            assertEquals("m1", String.valueOf(layout.toSerializable(childEvent)));
+            assertEquals("ROOT", String.valueOf(layout.toSerializable(childEvent)));
 
             TestDestination d1 = new TestDestination();
             layout.encode(childEvent, d1);
             assertTrue(d1.written > 0);
 
+            // The orphan logger config has no appenders - the selection recurses up to the
+            // root logger and selects its file appender layout as well
             LogEvent orphanEvent = event("x.y.z", "orphan");
-            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toByteArray(orphanEvent), layout.toByteArray(orphanEvent));
-            assertEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(orphanEvent), layout.toSerializable(orphanEvent));
+            assertEquals("ROOT", String.valueOf(layout.toSerializable(orphanEvent)));
+            assertArrayEquals(rootLayout.toByteArray(orphanEvent), layout.toByteArray(orphanEvent));
 
             LogEvent unknownEvent = event("unknown.logger", "unknown");
             assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toByteArray(unknownEvent), layout.toByteArray(unknownEvent));
@@ -162,11 +179,15 @@ class SmartFileAppenderLayoutTest {
 
             context.updateLoggers();
 
+            // Instantiate the logger so it appears in LoggerContext.getLoggers()
+            context.getLogger("p.q.r");
+
             SmartFileAppenderLayout<Serializable> layout = new SmartFileAppenderLayout<>(context);
 
-            // After
+            // After the snapshot, the RollingFileAppender layout must be preferred over the FileAppender one
             LogEvent event = event("p.q.r", "prefer-rolling");
             String actual = String.valueOf(layout.toSerializable(event));
+            assertEquals("ROLLING", actual);
             String fileValue = String.valueOf(fileLayout.toSerializable(event));
             assertNotEquals(fileValue, actual);
 
@@ -194,8 +215,18 @@ class SmartFileAppenderLayoutTest {
         inMemoryAppender.start();
         rootConfig.addAppender(inMemoryAppender, Level.ALL, null);
 
+        // Two intermediate levels without any appender - the selection must recurse
+        // through them before reaching the root (and the null parent above it)
+        configuration.addLogger("lvl1", new LoggerConfig("lvl1", Level.INFO, true));
+        configuration.addLogger("lvl1.lvl2", new LoggerConfig("lvl1.lvl2", Level.INFO, true));
+
         try {
             context.updateLoggers();
+
+            // Instantiate the loggers so the constructor snapshot runs the selection
+            context.getRootLogger();
+            context.getLogger("lvl1");
+            context.getLogger("lvl1.lvl2");
 
             SmartFileAppenderLayout<Serializable> layout = new SmartFileAppenderLayout<>(context);
 
@@ -206,6 +237,14 @@ class SmartFileAppenderLayoutTest {
             assertEquals(
                     String.valueOf(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(rootEvent)),
                     String.valueOf(layout.toSerializable(rootEvent))
+            );
+
+            // The leaf recurses through lvl1 (no appenders) up to root (only InMemory, filtered)
+            // and finally the null parent → DEFAULT_LAYOUT
+            LogEvent leafEvent = event("lvl1.lvl2", "leaf-message");
+            assertEquals(
+                    String.valueOf(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(leafEvent)),
+                    String.valueOf(layout.toSerializable(leafEvent))
             );
         } finally {
             inMemoryAppender.stop();
@@ -243,6 +282,35 @@ class SmartFileAppenderLayoutTest {
             assertTrue(destination.written > 0);
         } finally {
             nullLayoutAppender.stop();
+            context.stop();
+        }
+    }
+
+    @Test
+    void shouldFallbackToDefaultWhenLoggerNameIsNull() {
+        // null context must fail fast
+        assertThrows(NullPointerException.class, () -> new SmartFileAppenderLayout<>(null));
+
+        LoggerContext context = new LoggerContext("smart-layout-null-logger-name");
+        try {
+            SmartFileAppenderLayout<Serializable> layout = new SmartFileAppenderLayout<>(context);
+
+            // An event without a logger name falls back to the default layout
+            MutableLogEvent nullNameEvent = new MutableLogEvent();
+            nullNameEvent.setLoggerName(null);
+            nullNameEvent.setLevel(Level.INFO);
+            nullNameEvent.setMessage(new SimpleMessage("null-name"));
+
+            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toByteArray(nullNameEvent), layout.toByteArray(nullNameEvent));
+            assertEquals(
+                    String.valueOf(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(nullNameEvent)),
+                    String.valueOf(layout.toSerializable(nullNameEvent))
+            );
+
+            TestDestination destination = new TestDestination();
+            layout.encode(nullNameEvent, destination);
+            assertTrue(destination.written > 0);
+        } finally {
             context.stop();
         }
     }

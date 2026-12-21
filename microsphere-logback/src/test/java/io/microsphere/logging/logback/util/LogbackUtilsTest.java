@@ -20,6 +20,7 @@ package io.microsphere.logging.logback.util;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import org.junit.jupiter.api.Test;
+import org.slf4j.ILoggerFactory;
 
 import static ch.qos.logback.classic.Level.INFO;
 import static ch.qos.logback.classic.Level.TRACE;
@@ -27,12 +28,14 @@ import static io.microsphere.logging.logback.util.LogbackUtils.getLevel;
 import static io.microsphere.logging.logback.util.LogbackUtils.getLevelString;
 import static io.microsphere.logging.logback.util.LogbackUtils.getLogger;
 import static io.microsphere.logging.logback.util.LogbackUtils.getLoggerContext;
+import static io.microsphere.logging.logback.util.LogbackUtils.requireLogbackContext;
 import static io.microsphere.logging.logback.util.LogbackUtils.setLoggerLevel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.slf4j.LoggerFactory.getILoggerFactory;
 
 /**
@@ -79,7 +82,24 @@ class LogbackUtilsTest {
     void testSetLoggerLevel() {
         setLoggerLevel((Logger) null, "DEBUG");
         setLoggerLevel((Logger) null, (String) null);
+        setLoggerLevel((Logger) null, Level.DEBUG);
         assertLoggerLevel("io.microsphere.logging.logback.util.LoggerUtils", "DEBUG");
+    }
+
+    @Test
+    void testRequireLogbackContext() {
+        // The active SLF4J binding is Logback in the test environment
+        assertSame(getLoggerContext(), requireLogbackContext(getILoggerFactory()));
+
+        // A non-Logback ILoggerFactory must fail fast with a descriptive message
+        ILoggerFactory nonLogbackFactory = name -> null;
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> requireLogbackContext(nonLogbackFactory));
+        assertTrue(error.getMessage().contains(nonLogbackFactory.getClass().getName()));
+
+        // A null factory must fail fast as well
+        error = assertThrows(IllegalStateException.class, () -> requireLogbackContext(null));
+        assertTrue(error.getMessage().contains("null"));
     }
 
     @Test
