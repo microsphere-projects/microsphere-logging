@@ -22,6 +22,7 @@ import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.ErrorHandler;
 import org.apache.logging.log4j.core.Layout;
 import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.status.StatusLogger;
 
 import java.io.Serializable;
 import java.util.ArrayDeque;
@@ -85,7 +86,24 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
             defaultValue = DEFAULT_LOG_EVENTS_MAX_CAPACITY,
             source = SYSTEM_PROPERTIES_SOURCE
     )
-    private volatile int maxCapacity = parseInt(getProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, DEFAULT_LOG_EVENTS_MAX_CAPACITY));
+    private volatile int maxCapacity = parseMaxCapacity();
+
+    /**
+     * Parses the maximum capacity from the system property
+     * {@value #LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME}, falling back to the
+     * {@value #DEFAULT_LOG_EVENTS_MAX_CAPACITY} default (with a status-log warning) when the
+     * property value is not a valid integer - instead of failing class initialization.
+     */
+    private static int parseMaxCapacity() {
+        String value = getProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, DEFAULT_LOG_EVENTS_MAX_CAPACITY);
+        try {
+            return parseInt(value);
+        } catch (NumberFormatException e) {
+            StatusLogger.getLogger().warn("Invalid value '{}' for the property '{}', the default '{}' will be taken",
+                    value, LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, DEFAULT_LOG_EVENTS_MAX_CAPACITY);
+            return parseInt(DEFAULT_LOG_EVENTS_MAX_CAPACITY);
+        }
+    }
 
     /**
      * Sets the maximum capacity of log events to be recorded in memory. When the capacity is exceeded, the oldest log event will be evicted.
@@ -136,7 +154,11 @@ public class InMemoryAppender extends AbstractLifeCycle implements Appender {
      */
     @Override
     public void append(LogEvent event) {
-        if (event == null || maxCapacity < 1) {
+        if (event == null || !isStarted()) {
+            // Ignore events when the appender is not started (or already stopped)
+            return;
+        }
+        if (maxCapacity < 1) {
             return;
         }
         synchronized (mutex) {

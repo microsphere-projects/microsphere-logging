@@ -79,6 +79,8 @@ class InMemoryAppenderTest {
         InMemoryAppender source = new InMemoryAppender();
         CollectingAppender target = new CollectingAppender();
 
+        source.start();
+
         LogEvent event1 = newEvent("message-1");
         LogEvent event2 = newEvent("message-2");
 
@@ -95,11 +97,23 @@ class InMemoryAppenderTest {
         source.transfer(target);
         assertEquals(2, target.events.size(), "second transfer should not add duplicates");
 
-        // Re-add and ensure stop clears buffered events
+        // Events appended after stop() must be ignored
         source.append(newEvent("message-3"));
         source.stop();
+        source.append(newEvent("message-4"));
         source.transfer(target);
-        assertEquals(2, target.events.size(), "stop() should clear pending events");
+        assertEquals(2, target.events.size(), "append() after stop() must be ignored");
+    }
+
+    @Test
+    void testAppendBeforeStartIsIgnored() {
+        InMemoryAppender source = new InMemoryAppender();
+        CollectingAppender target = new CollectingAppender();
+
+        // Events appended before start() must be ignored
+        source.append(newEvent("message-before-start"));
+        source.transfer(target);
+        assertEquals(0, target.events.size(), "append() before start() must be ignored");
     }
 
     @Test
@@ -117,6 +131,7 @@ class InMemoryAppenderTest {
         assertEquals(99999, appender.getMaxCapacity());
         appender.setMaxCapacity(1);
         assertEquals(1, appender.getMaxCapacity());
+        appender.start();
 
         LogEvent event1 = newEvent("message-1");
         LogEvent event2 = newEvent("message-2");
@@ -135,6 +150,7 @@ class InMemoryAppenderTest {
         // Regression test: distinct events with identical timestamps must NOT be
         // treated as duplicates and silently dropped
         InMemoryAppender source = new InMemoryAppender();
+        source.start();
 
         MutableInstant instant = new MutableInstant();
         instant.initFromEpochMilli(1000L, 0);
@@ -168,6 +184,7 @@ class InMemoryAppenderTest {
     @Test
     void testShrunkCapacityEvictsExcessEvents() {
         InMemoryAppender appender = new InMemoryAppender();
+        appender.start();
         appender.setMaxCapacity(3);
         appender.append(newEvent("message-1"));
         appender.append(newEvent("message-2"));

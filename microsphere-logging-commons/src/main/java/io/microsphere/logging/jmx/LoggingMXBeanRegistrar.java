@@ -43,6 +43,15 @@ import static javax.management.ObjectName.getInstance;
 /**
  * The Registrar class to register all {@link LoggingMXBean LoggingMXBeans}
  * that are adapted by {@link Logging} instances loaded from {@link ServiceLoader}.
+ * <p>
+ * <b>Security note</b>: the registered {@link LoggingMXBean} exposes the mutating
+ * {@link LoggingMXBean#setLoggerLevel(String, String) setLoggerLevel(..)} operation on the
+ * platform {@link MBeanServer}. Any client that can connect to this JVM's JMX connector
+ * (local or remote) is therefore able to change log levels at runtime - for example, setting
+ * every logger to <tt>TRACE</tt> (increasing log volume drastically) or silencing error logs
+ * with <tt>OFF</tt>. If this exposure is not desired for your deployment, simply do not
+ * invoke the {@link #registerAll() registerAll()} / {@link #register(Logging) register(..)}
+ * methods.
  *
  * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @see LoggingMXBean

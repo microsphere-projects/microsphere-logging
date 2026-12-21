@@ -22,6 +22,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import io.microsphere.annotation.Nonnull;
 import io.microsphere.annotation.Nullable;
+import org.slf4j.ILoggerFactory;
 
 import static ch.qos.logback.classic.Level.toLevel;
 import static org.slf4j.LoggerFactory.getILoggerFactory;
@@ -35,7 +36,15 @@ import static org.slf4j.LoggerFactory.getILoggerFactory;
  */
 public abstract class LogbackUtils {
 
-    static final LoggerContext loggerContext = (LoggerContext) getILoggerFactory();
+    static final LoggerContext loggerContext = requireLogbackContext(getILoggerFactory());
+
+    private static LoggerContext requireLogbackContext(ILoggerFactory factory) {
+        if (factory instanceof LoggerContext) {
+            return (LoggerContext) factory;
+        }
+        throw new IllegalStateException("Logback is required as the active SLF4J binding, however the actual ILoggerFactory is: "
+                + (factory == null ? "null" : factory.getClass().getName()));
+    }
 
     /**
      * Get the LoggerContext

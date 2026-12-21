@@ -81,7 +81,8 @@ class LoggingTest {
         assertEquals("com.acme", this.logging.getParentLoggerName("com.acme.Test"));
         assertEquals("com", this.logging.getParentLoggerName("com.acme"));
         assertEquals("", this.logging.getParentLoggerName("com"));
-        assertNull(this.logging.getParentLoggerName(""));
+        assertEquals("", this.logging.getParentLoggerName(""));
+        assertNull(this.logging.getParentLoggerName(null));
     }
 
     @Test

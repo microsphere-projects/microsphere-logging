@@ -31,7 +31,6 @@ import static io.microsphere.logging.logback.LogbackLogging.ALL_LEVELS;
 import static io.microsphere.logging.logback.LogbackLogging.PRIORITY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.slf4j.Logger.ROOT_LOGGER_NAME;
 
 /**
@@ -104,7 +103,7 @@ class LogbackLoggingTest {
         assertEquals("io.microsphere", this.logging.getParentLoggerName("io.microsphere.logging"));
         assertEquals("io", this.logging.getParentLoggerName("io.microsphere"));
         assertEquals(ROOT_LOGGER_NAME, this.logging.getParentLoggerName("io"));
-        assertNull(this.logging.getParentLoggerName(ROOT_LOGGER_NAME));
+        assertEquals("", this.logging.getParentLoggerName(ROOT_LOGGER_NAME));
     }
 
     @Test

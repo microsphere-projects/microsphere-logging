@@ -21,13 +21,13 @@ import io.microsphere.logging.Logging;
 import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import static io.microsphere.collection.Sets.ofSet;
 import static io.microsphere.logging.LoggingUtils.loadAll;
 import static io.microsphere.util.ClassLoaderUtils.getClassLoader;
-import static org.junit.runner.Description.createTestDescription;
 
 /**
  * The {@link Statement} repeats the execution with the specified logging levels.
@@ -44,6 +44,9 @@ public class LoggingLevelsStatement extends Statement {
 
     protected final Class<?> testClass;
 
+    /**
+     * The logging levels to iterate, kept in declaration order (duplicates removed).
+     */
     protected final Set<String> levels;
 
     /**
@@ -63,7 +66,8 @@ public class LoggingLevelsStatement extends Statement {
         this.next = next;
         this.description = description;
         this.testClass = description.getTestClass();
-        this.levels = ofSet(levels);
+        // A LinkedHashSet keeps the declaration order of the levels and removes duplicates
+        this.levels = new LinkedHashSet<>(Arrays.asList(levels));
     }
 
     /**
@@ -82,12 +86,11 @@ public class LoggingLevelsStatement extends Statement {
         Class<?> testClass = this.testClass;
         String loggerName = testClass.getPackage().getName();
         ClassLoader classLoader = getClassLoader(testClass);
-        List<Logging> loggins = loadAll(classLoader);
-        for (Logging logging : loggins) {
+        List<Logging> loggings = loadAll(classLoader);
+        for (Logging logging : loggings) {
             String originalLevel = logging.getLoggerLevel(loggerName);
             try {
                 for (String level : levels) {
-                    description.addChild(createTestDescription(testClass, description.getMethodName() + " with logging level - " + level));
                     logging.setLoggerLevel(loggerName, level);
                     next.evaluate();
                 }

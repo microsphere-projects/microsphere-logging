@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DelegatingLayoutTest {
@@ -68,6 +69,17 @@ class DelegatingLayoutTest {
 
         LogEvent event = newEvent("world");
         assertEquals("SER", layout.toSerializable(event));
+    }
+
+    @Test
+    void shouldFailFastWhenDelegateIsMissingOrNull() {
+        DelegatingLayout<String> layout = new DelegatingLayout<>();
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> layout.toByteArray(newEvent("fail")));
+        assertTrue(exception.getMessage().contains("delegate"));
+
+        assertThrows(NullPointerException.class, () -> new DelegatingLayout<>(null));
+        assertThrows(NullPointerException.class, () -> layout.setDelegate(null));
     }
 
     private static LogEvent newEvent(String message) {

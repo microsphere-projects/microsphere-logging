@@ -107,6 +107,10 @@ public interface Logging extends Prioritized {
      * If the specified logger does not exist, <tt>null</tt> is returned.
      * If the specified logger is the root <tt>Logger</tt> in the namespace,
      * the result will be an empty string.
+     * <p>
+     * The default implementation derives the parent name syntactically from the logger
+     * name (e.g. <tt>"a.b"</tt> for <tt>"a.b.c"</tt>), and it is not guaranteed that the
+     * returned parent name is a currently registered logger.
      *
      * @param loggerName The name of a <tt>Logger</tt>.
      * @return the name of the nearest existing parent logger;
@@ -116,15 +120,17 @@ public interface Logging extends Prioritized {
      */
     @Nullable
     default String getParentLoggerName(String loggerName) {
-        if (Objects.equals(getRootLoggerName(), loggerName)) {
+        if (loggerName == null) {
             return null;
+        }
+        if (Objects.equals(getRootLoggerName(), loggerName)) {
+            return "";
         }
         int lastDotIndex = loggerName.lastIndexOf(DOT);
         if (lastDotIndex == -1) {
             return getRootLoggerName();
         }
-        String parentLoggerName = loggerName.substring(0, lastDotIndex);
-        return parentLoggerName;
+        return loggerName.substring(0, lastDotIndex);
     }
 
     /**

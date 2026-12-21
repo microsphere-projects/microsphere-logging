@@ -83,13 +83,14 @@ public abstract class LoggingLevelsExtension<A extends Annotation> implements Cl
      *
      * <h3>Example Usage</h3>
      * <pre>{@code
-     *   // Always returns true so this extension supports any class template context
+     *   // Returns true only if the test class carries the annotation (or a meta-annotation of it)
      *   boolean supported = extension.supportsClassTemplate(context);
      * }</pre>
      */
     @Override
     public boolean supportsClassTemplate(ExtensionContext context) {
-        return true;
+        AnnotatedElement annotatedElement = context.getTestClass().orElse(null);
+        return annotatedElement != null && hasAnnotation(annotatedElement);
     }
 
     /**
@@ -97,13 +98,19 @@ public abstract class LoggingLevelsExtension<A extends Annotation> implements Cl
      *
      * <h3>Example Usage</h3>
      * <pre>{@code
-     *   // Always returns true so this extension supports any test template context
+     *   // Returns true only if the test method carries the annotation (or a meta-annotation of it)
      *   boolean supported = extension.supportsTestTemplate(context);
      * }</pre>
      */
     @Override
     public boolean supportsTestTemplate(ExtensionContext context) {
-        return true;
+        AnnotatedElement annotatedElement = context.getTestMethod().orElse(null);
+        return annotatedElement != null && hasAnnotation(annotatedElement);
+    }
+
+    private boolean hasAnnotation(AnnotatedElement annotatedElement) {
+        return annotatedElement.isAnnotationPresent(annotationType)
+                || findMetaAnnotation(annotatedElement, annotationType) != null;
     }
 
     /**
@@ -179,7 +186,7 @@ public abstract class LoggingLevelsExtension<A extends Annotation> implements Cl
      */
     protected Stream<LoggingLevelTemplateInvocationContext> provideInvocationContexts(ExtensionContext context, boolean isClassTemplate) {
         ClassLoader classLoader = getClassLoader(getClass());
-        List<Logging> loggins = loadAll(classLoader);
+        List<Logging> loggings = loadAll(classLoader);
         LoggingLevelsAttributes attributes = getLoggingLevelsAttributes(context, isClassTemplate);
         String[] levels = attributes.levels;
         String[] loggerNames = getLoggerNames(context, attributes);
@@ -190,7 +197,7 @@ public abstract class LoggingLevelsExtension<A extends Annotation> implements Cl
 
         for (int i = 0; i < length; i++) {
             String level = levels[i];
-            contexts.add(i, new LoggingLevelTemplateInvocationContext(loggins, loggerNames, level, i, isClassTemplate));
+            contexts.add(i, new LoggingLevelTemplateInvocationContext(loggings, loggerNames, level, i, isClassTemplate));
         }
 
         return contexts.stream();
