@@ -441,4 +441,17 @@ b1513ca chore: bump version to next patch after publishing 0.2.3
 - Ignore Python bytecode caches
 - Bump version to next patch after publishing 0.3.0
 
-**Full Changelog**: https://github.com/microsphere-projects/microsphere-logging/compare/0.3.0...0.3.1
+**Full Changelog**: https://github.com/microsphere-projects/microsphere-logging/compare/0.3.0...0.3.1## v0.3.2
+
+## Dependency Updates
+
+- Updated `microsphere-java` to 0.3.22
+- Bumped `io.github.microsphere-projects:microsphere-build` to 1.0.3
+- Bumped `actions/setup-java` from 6.1.0 to 6.3.0
+
+## Other Changes
+
+- Version bumped to next patch after publishing 0.3.1
+- Merged `main` into `release` branch (multiple sync commits)
+
+**Full Changelog**: https://github.com/microsphere-projects/microsphere-logging/compare/0.3.1...0.3.2

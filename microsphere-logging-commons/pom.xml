@@ -24,7 +24,7 @@
         <dependency>
             <groupId>io.github.microsphere-projects</groupId>
             <artifactId>microsphere-java-core</artifactId>
-        </dependency>
+            </dependency>
 
         <!-- Apache Commons Logging -->
         <dependency>

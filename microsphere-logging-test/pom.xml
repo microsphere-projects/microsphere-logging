@@ -31,7 +31,7 @@
         <dependency>
             <groupId>io.github.microsphere-projects</groupId>
             <artifactId>microsphere-java-core</artifactId>
-        </dependency>
+            </dependency>
 
         <!-- JUnit -->
         <dependency>
