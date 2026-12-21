@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * {@link LoggingMXBeanAdapter} Test
@@ -103,7 +103,15 @@ class LoggingMXBeanAdapterTest {
 
     @Test
     void testEquals() {
-        assertTrue(this.loggingMXBeanAdapter.equals(this.logging));
+        // equals() must be symmetric: an adapter never equals the raw Logging delegate,
+        // even though it wraps the same instance
+        assertFalse(this.loggingMXBeanAdapter.equals(this.logging));
+        assertFalse(this.logging.equals(this.loggingMXBeanAdapter));
+    }
+
+    @Test
+    void testConstructorWithNullLogging() {
+        assertThrows(IllegalArgumentException.class, () -> new LoggingMXBeanAdapter(null));
     }
 
     @Test

@@ -28,6 +28,7 @@ import org.apache.logging.log4j.core.layout.ByteBufferDestination;
 
 import java.io.Serializable;
 import java.util.Map;
+import java.util.Objects;
 
 import static io.microsphere.collection.MapUtils.newHashMap;
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.NAME;
@@ -35,6 +36,11 @@ import static org.apache.logging.log4j.core.layout.PatternLayout.newBuilder;
 
 /**
  * Smart {@link Layout} to select {@link Layout} from {@link FileAppender} or {@link RollingFileAppender}
+ * <p>
+ * The mapping from logger name to the selected {@link Layout} is a snapshot taken at construction
+ * time from the loggers present in the given {@link LoggerContext}. Events whose logger was
+ * created (or reconfigured) after construction fall back to {@link #DEFAULT_LAYOUT}; create a new
+ * instance to pick up configuration changes.
  *
  * @author <a href="mailto:mercyblitz@gmail.com">Mercy<a/>
  * @see Layout
@@ -45,9 +51,12 @@ import static org.apache.logging.log4j.core.layout.PatternLayout.newBuilder;
  */
 public class SmartFileAppenderLayout<T extends Serializable> implements Layout<T> {
 
-    public static final Layout DEFAULT_LAYOUT = newBuilder().withPattern("%m").build();
+    /**
+     * The fallback {@link Layout} when no file appender layout can be selected for a logger.
+     */
+    public static final Layout<String> DEFAULT_LAYOUT = newBuilder().withPattern("%m").build();
 
-    private final Map<String, Layout> delegatingLayouts;
+    private final Map<String, Layout<? extends Serializable>> loggerLayouts;
 
     /**
      * Creates a new {@link SmartFileAppenderLayout} that inspects the given {@link LoggerContext}
@@ -59,30 +68,31 @@ public class SmartFileAppenderLayout<T extends Serializable> implements Layout<T
      *   SmartFileAppenderLayout<?> layout = new SmartFileAppenderLayout<>(context);
      * }</pre>
      *
-     * @param context the {@link LoggerContext} used to discover file appenders
-     *
+     * @param context the {@link LoggerContext} used to discover file appenders; must not be {@code null}
+     * @throws NullPointerException if {@code context} is {@code null}
      */
     public SmartFileAppenderLayout(LoggerContext context) {
-        this.delegatingLayouts = initDelegatingLayouts(context);
+        this.loggerLayouts = initLoggerLayouts(context);
     }
 
-    private Map<String, Layout> initDelegatingLayouts(LoggerContext context) {
-        Map<String, Layout> delegatingLayouts = newHashMap();
+    private static Map<String, Layout<? extends Serializable>> initLoggerLayouts(LoggerContext context) {
+        Objects.requireNonNull(context, "The 'context' must not be null");
+        Map<String, Layout<? extends Serializable>> loggerLayouts = newHashMap();
         for (Logger logger : context.getLoggers()) {
             String loggerName = logger.getName();
-            Layout layout = selectLayout(logger);
-            delegatingLayouts.put(loggerName, layout);
+            Layout<? extends Serializable> layout = selectLayout(logger);
+            loggerLayouts.put(loggerName, layout);
         }
-        return delegatingLayouts;
+        return loggerLayouts;
     }
 
-    private Layout selectLayout(Logger logger) {
+    private static Layout<? extends Serializable> selectLayout(Logger logger) {
         Appender appender = selectAppender(logger);
-        Layout layout = appender == null ? null : appender.getLayout();
+        Layout<? extends Serializable> layout = appender == null ? null : appender.getLayout();
         return layout == null ? DEFAULT_LAYOUT : layout;
     }
 
-    private Appender selectAppender(Logger logger) {
+    private static Appender selectAppender(Logger logger) {
         Appender targetAppender = selectAppender(logger, RollingFileAppender.class);
         if (targetAppender == null) {
             targetAppender = selectAppender(logger, FileAppender.class);
@@ -90,7 +100,7 @@ public class SmartFileAppenderLayout<T extends Serializable> implements Layout<T
         return targetAppender;
     }
 
-    private Appender selectAppender(Logger logger, Class<? extends Appender> appenderClass) {
+    private static Appender selectAppender(Logger logger, Class<? extends Appender> appenderClass) {
         Appender targetAppender = null;
         Map<String, Appender> appendersMap = newHashMap(logger.getAppenders());
         appendersMap.remove(NAME);
@@ -151,7 +161,7 @@ public class SmartFileAppenderLayout<T extends Serializable> implements Layout<T
      */
     @Override
     public byte[] toByteArray(LogEvent event) {
-        Layout delegate = getDelegate(event);
+        Layout<? extends Serializable> delegate = getDelegate(event);
         return delegate.toByteArray(event);
     }
 
@@ -164,9 +174,10 @@ public class SmartFileAppenderLayout<T extends Serializable> implements Layout<T
      *   Object serialized = layout.toSerializable(logEvent);
      * }</pre>
      */
+    @SuppressWarnings("unchecked") // the selected file appender layout is assumed to serialize T
     @Override
     public T toSerializable(LogEvent event) {
-        Layout delegate = getDelegate(event);
+        Layout<? extends Serializable> delegate = getDelegate(event);
         return (T) delegate.toSerializable(event);
     }
 
@@ -209,12 +220,15 @@ public class SmartFileAppenderLayout<T extends Serializable> implements Layout<T
      */
     @Override
     public void encode(LogEvent source, ByteBufferDestination destination) {
-        Layout delegate = getDelegate(source);
+        Layout<? extends Serializable> delegate = getDelegate(source);
         delegate.encode(source, destination);
     }
 
-    private Layout getDelegate(LogEvent event) {
+    private Layout<? extends Serializable> getDelegate(LogEvent event) {
         String loggerName = event.getLoggerName();
-        return delegatingLayouts.getOrDefault(loggerName, DEFAULT_LAYOUT);
+        if (loggerName == null) {
+            return DEFAULT_LAYOUT;
+        }
+        return this.loggerLayouts.getOrDefault(loggerName, DEFAULT_LAYOUT);
     }
 }

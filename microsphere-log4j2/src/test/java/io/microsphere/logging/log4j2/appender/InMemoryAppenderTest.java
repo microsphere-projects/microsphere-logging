@@ -20,6 +20,7 @@ package io.microsphere.logging.log4j2.appender;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.layout.PatternLayout;
+import org.apache.logging.log4j.core.time.MutableInstant;
 import org.apache.logging.log4j.message.SimpleMessage;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,6 @@ import static io.microsphere.logging.log4j2.appender.InMemoryAppender.LOG_EVENTS
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.NAME;
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.PROPERTY_NAME_PREFIX;
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.findInMemoryAppender;
-import static java.lang.Thread.sleep;
 import static org.apache.logging.log4j.Level.INFO;
 import static org.apache.logging.log4j.core.impl.Log4jLogEvent.newBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -79,6 +79,8 @@ class InMemoryAppenderTest {
         InMemoryAppender source = new InMemoryAppender();
         CollectingAppender target = new CollectingAppender();
 
+        source.start();
+
         LogEvent event1 = newEvent("message-1");
         LogEvent event2 = newEvent("message-2");
 
@@ -95,11 +97,83 @@ class InMemoryAppenderTest {
         source.transfer(target);
         assertEquals(2, target.events.size(), "second transfer should not add duplicates");
 
-        // Re-add and ensure stop clears buffered events
+        // Events appended after stop() must be ignored
         source.append(newEvent("message-3"));
         source.stop();
+        source.append(newEvent("message-4"));
         source.transfer(target);
-        assertEquals(2, target.events.size(), "stop() should clear pending events");
+        assertEquals(2, target.events.size(), "append() after stop() must be ignored");
+    }
+
+    @Test
+    void testAppendBeforeStartIsIgnored() {
+        InMemoryAppender source = new InMemoryAppender();
+        CollectingAppender target = new CollectingAppender();
+
+        // Events appended before start() must be ignored
+        source.append(newEvent("message-before-start"));
+        source.transfer(target);
+        assertEquals(0, target.events.size(), "append() before start() must be ignored");
+    }
+
+    @Test
+    void testAppendWithMaxCapacityBelowOneIsIgnored() {
+        InMemoryAppender source = new InMemoryAppender();
+        CollectingAppender target = new CollectingAppender();
+
+        source.start();
+        source.setMaxCapacity(0);
+        source.append(newEvent("message"));
+
+        source.transfer(target);
+        assertEquals(0, target.events.size(), "append() must be ignored when maxCapacity is below 1");
+    }
+
+    @Test
+    void testAppendNullEventIsIgnored() {
+        InMemoryAppender source = new InMemoryAppender();
+        CollectingAppender target = new CollectingAppender();
+
+        source.start();
+        source.append(null);
+
+        source.transfer(target);
+        assertEquals(0, target.events.size(), "append(null) must be ignored");
+    }
+
+    @Test
+    void testTransferToNullAppenderIsNoOp() {
+        InMemoryAppender source = new InMemoryAppender();
+        source.start();
+
+        source.append(newEvent("message-1"));
+
+        // transfer(null) must be a no-op instead of throwing a NullPointerException
+        source.transfer(null);
+
+        // The recorded events are kept - only a real transfer clears them
+        CollectingAppender target = new CollectingAppender();
+        source.transfer(target);
+        assertEquals(1, target.events.size());
+    }
+
+    @Test
+    void testParseMaxCapacity() {
+        // Default when the property is absent
+        System.clearProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME);
+        assertEquals(99999, InMemoryAppender.parseMaxCapacity());
+
+        // Valid property value
+        System.setProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, "123");
+        try {
+            assertEquals(123, InMemoryAppender.parseMaxCapacity());
+
+            // Invalid property value falls back to the default (with a status-log warning)
+            System.setProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME, "not-a-number");
+            assertEquals(99999, InMemoryAppender.parseMaxCapacity());
+        } finally {
+            System.clearProperty(LOG_EVENTS_MAX_CAPACITY_PROPERTY_NAME);
+        }
     }
 
     @Test
@@ -112,11 +186,12 @@ class InMemoryAppenderTest {
     }
 
     @Test
-    void testMaxCapacity() throws InterruptedException {
+    void testMaxCapacity() {
         InMemoryAppender appender = new InMemoryAppender();
         assertEquals(99999, appender.getMaxCapacity());
         appender.setMaxCapacity(1);
         assertEquals(1, appender.getMaxCapacity());
+        appender.start();
 
         LogEvent event1 = newEvent("message-1");
         LogEvent event2 = newEvent("message-2");
@@ -130,8 +205,62 @@ class InMemoryAppenderTest {
         assertTrue(target.events.contains(event2));
     }
 
-    private static LogEvent newEvent(String message) throws InterruptedException {
-        sleep(50L);
+    @Test
+    void testAppendEventsWithIdenticalTimestamps() {
+        // Regression test: distinct events with identical timestamps must NOT be
+        // treated as duplicates and silently dropped
+        InMemoryAppender source = new InMemoryAppender();
+        source.start();
+
+        MutableInstant instant = new MutableInstant();
+        instant.initFromEpochMilli(1000L, 0);
+
+        LogEvent event1 = newBuilder()
+                .setLoggerName("test.logger")
+                .setLoggerFqcn(InMemoryAppenderTest.class.getName())
+                .setLevel(INFO)
+                .setMessage(new SimpleMessage("message-1"))
+                .setInstant(instant)
+                .build();
+        LogEvent event2 = newBuilder()
+                .setLoggerName("test.logger")
+                .setLoggerFqcn(InMemoryAppenderTest.class.getName())
+                .setLevel(INFO)
+                .setMessage(new SimpleMessage("message-2"))
+                .setInstant(instant)
+                .build();
+
+        source.append(event1);
+        source.append(event2);
+
+        CollectingAppender target = new CollectingAppender();
+        source.transfer(target);
+
+        assertEquals(2, target.events.size(), "distinct events with identical timestamps must both be recorded");
+        assertTrue(target.events.contains(event1));
+        assertTrue(target.events.contains(event2));
+    }
+
+    @Test
+    void testShrunkCapacityEvictsExcessEvents() {
+        InMemoryAppender appender = new InMemoryAppender();
+        appender.start();
+        appender.setMaxCapacity(3);
+        appender.append(newEvent("message-1"));
+        appender.append(newEvent("message-2"));
+        appender.append(newEvent("message-3"));
+        appender.setMaxCapacity(1);
+
+        LogEvent latest = newEvent("message-4");
+        appender.append(latest);
+
+        CollectingAppender target = new CollectingAppender();
+        appender.transfer(target);
+        assertEquals(1, target.events.size(), "shrinking the capacity must evict the excess events");
+        assertTrue(target.events.contains(latest));
+    }
+
+    private static LogEvent newEvent(String message) {
         return newBuilder()
                 .setLoggerName("test.logger")
                 .setLoggerFqcn(InMemoryAppenderTest.class.getName())

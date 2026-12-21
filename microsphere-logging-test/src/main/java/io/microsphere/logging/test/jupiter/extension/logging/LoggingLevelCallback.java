@@ -47,7 +47,7 @@ class LoggingLevelCallback implements BeforeEachCallback, AfterEachCallback {
 
     private final String level;
 
-    private Map<Logging, String[]> loggingsWithoriginalLevels;
+    private Map<Logging, String[]> loggingsWithOriginalLevels;
 
     /**
      * Creates a new {@link LoggingLevelCallback}.
@@ -67,7 +67,7 @@ class LoggingLevelCallback implements BeforeEachCallback, AfterEachCallback {
         this.loggings = loggings;
         this.loggerNames = loggerNames;
         this.level = level;
-        this.loggingsWithoriginalLevels = newHashMap(loggings.size());
+        this.loggingsWithOriginalLevels = newHashMap(loggings.size());
     }
 
     /**
@@ -87,7 +87,7 @@ class LoggingLevelCallback implements BeforeEachCallback, AfterEachCallback {
     public void beforeEach(ExtensionContext context) {
         int length = loggerNames.length;
         for (Logging logging : loggings) {
-            String[] originalLevels = this.loggingsWithoriginalLevels.computeIfAbsent(logging, l -> new String[length]);
+            String[] originalLevels = this.loggingsWithOriginalLevels.computeIfAbsent(logging, l -> new String[length]);
             for (int i = 0; i < length; i++) {
                 String loggerName = loggerNames[i];
                 originalLevels[i] = logging.getLoggerLevel(loggerName);
@@ -113,7 +113,7 @@ class LoggingLevelCallback implements BeforeEachCallback, AfterEachCallback {
     public void afterEach(ExtensionContext context) {
         int length = loggerNames.length;
         for (Logging logging : loggings) {
-            String[] originalLevels = this.loggingsWithoriginalLevels.get(logging);
+            String[] originalLevels = this.loggingsWithOriginalLevels.get(logging);
             for (int i = 0; i < length; i++) {
                 String loggerName = loggerNames[i];
                 String originalLevel = originalLevels[i];

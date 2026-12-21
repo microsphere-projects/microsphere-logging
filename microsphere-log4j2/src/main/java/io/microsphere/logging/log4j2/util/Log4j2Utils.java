@@ -108,7 +108,9 @@ public abstract class Log4j2Utils implements Utils {
      * Set the Level of Logger by the specified logger name
      *
      * @param loggerName Logger name
-     * @param levelName  level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelName  level string; if it's <code>null</code>, the level of the logger will be removed
+     *                   and the effective level will be inherited from its nearest ancestor
+     * @throws IllegalArgumentException if {@code levelName} is not a valid level name
      */
     public static void setLoggerLevel(String loggerName, String levelName) {
         Logger logger = getLogger(loggerName);
@@ -119,19 +121,33 @@ public abstract class Log4j2Utils implements Utils {
      * Set the Level of Logger
      *
      * @param logger      Logger
-     * @param levelString level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelString level string; if it's <code>null</code>, the level of the logger will be removed
+     *                    and the effective level will be inherited from its nearest ancestor
+     * @throws IllegalArgumentException if {@code levelString} is not a valid level name
      */
     public static void setLoggerLevel(@Nullable Logger logger, @Nullable String levelString) {
-        setLoggerLevel(logger, toLevel(levelString));
+        if (logger == null) {
+            return;
+        }
+        if (levelString == null) {
+            setLoggerLevel(logger, (Level) null);
+            return;
+        }
+        Level level = toLevel(levelString, null);
+        if (level == null) {
+            throw new IllegalArgumentException("The level string '" + levelString + "' is invalid");
+        }
+        setLoggerLevel(logger, level);
     }
 
     /**
      * Set the Level of Logger
      *
      * @param logger Logger
-     * @param level  level
+     * @param level  level; if it's <code>null</code>, the effective level of the logger
+     *               will be inherited from its nearest ancestor with a specific (non-null) level value
      */
-    public static void setLoggerLevel(@Nullable Logger logger, @Nonnull Level level) {
+    public static void setLoggerLevel(@Nullable Logger logger, @Nullable Level level) {
         if (logger != null) {
             logger.setLevel(level);
         }
@@ -177,9 +193,28 @@ public abstract class Log4j2Utils implements Utils {
      * Get the {@link LoggerContext}
      *
      * @return non-null
+     * @throws IllegalStateException if the current Log4j2 context is not a core {@link LoggerContext}
      */
+    @Nonnull
     public static LoggerContext getLoggerContext() {
-        return (LoggerContext) LogManager.getContext(false);
+        return asCoreLoggerContext(LogManager.getContext(false));
+    }
+
+    /**
+     * Casts the given {@link org.apache.logging.log4j.spi.LoggerContext} to the core
+     * {@link LoggerContext}, failing fast when the active Log4j2 provider is not the core one.
+     *
+     * @param context the {@link org.apache.logging.log4j.spi.LoggerContext} to cast, may be {@code null}
+     * @return the core {@link LoggerContext}
+     * @throws IllegalStateException if the given context is not a core {@link LoggerContext}
+     */
+    @Nonnull
+    static LoggerContext asCoreLoggerContext(org.apache.logging.log4j.spi.LoggerContext context) {
+        if (context instanceof LoggerContext) {
+            return (LoggerContext) context;
+        }
+        throw new IllegalStateException("The Log4j2 core LoggerContext is required, however the actual LoggerContext is: "
+                + (context == null ? "null" : context.getClass().getName()));
     }
 
     /**
@@ -302,7 +337,9 @@ public abstract class Log4j2Utils implements Utils {
         }
         Configuration configuration = loggerContext.getConfiguration();
         String appenderName = appender.getName();
-        synchronized (loggerContext) {
+        // MUST use the same monitor as addAppender(..) - both methods mutate the same
+        // shared state: the Configuration's appender map and the loggers' LoggerConfigs
+        synchronized (mutex) {
             if (!appender.isStopped()) {
                 appender.stop();
             }

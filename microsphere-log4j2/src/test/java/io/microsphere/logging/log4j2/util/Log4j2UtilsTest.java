@@ -66,6 +66,23 @@ class Log4j2UtilsTest {
     }
 
     @Test
+    void testAsCoreLoggerContext() {
+        // The active Log4j2 provider is the core one in the test environment
+        LoggerContext coreContext = getLoggerContext();
+        assertSame(coreContext, Log4j2Utils.asCoreLoggerContext(coreContext));
+
+        // A non-core org.apache.logging.log4j.spi.LoggerContext must fail fast with a descriptive message
+        org.apache.logging.log4j.spi.LoggerContext simpleContext = new org.apache.logging.log4j.simple.SimpleLoggerContext();
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> Log4j2Utils.asCoreLoggerContext(simpleContext));
+        assertTrue(error.getMessage().contains(simpleContext.getClass().getName()));
+
+        // A null context must fail fast as well
+        error = assertThrows(IllegalStateException.class, () -> Log4j2Utils.asCoreLoggerContext(null));
+        assertTrue(error.getMessage().contains("null"));
+    }
+
+    @Test
     void testGetLogger() {
         assertNotNull(getLogger("test"));
         assertNotNull(getLogger(Log4j2UtilsTest.class));
@@ -125,9 +142,12 @@ class Log4j2UtilsTest {
             Log4j2Utils.setLoggerLevel(logger, "ERROR");
             assertEquals(Level.ERROR, Log4j2Utils.getLevel(logger));
 
-            // null string -> toLevel(null) => DEBUG
+            // null string -> the level is inherited from the nearest ancestor
             Log4j2Utils.setLoggerLevel(logger, (String) null);
-            assertEquals(Level.DEBUG, Log4j2Utils.getLevel(logger));
+            assertEquals(INFO, Log4j2Utils.getLevel(logger));
+
+            // invalid level string -> IllegalArgumentException
+            assertThrows(IllegalArgumentException.class, () -> setLoggerLevel(logger, "BOGUS"));
 
             // null logger branches
             assertNull(Log4j2Utils.getLevel((Logger) null));

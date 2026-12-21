@@ -38,9 +38,9 @@ import static io.microsphere.collection.ListUtils.newArrayList;
  */
 class LoggingLevelTemplateInvocationContext implements ClassTemplateInvocationContext, TestTemplateInvocationContext {
 
-    private final List<Logging> loggins;
+    private final List<Logging> loggings;
 
-    private final String[] loggerName;
+    private final String[] loggerNames;
 
     private final String level;
 
@@ -59,15 +59,15 @@ class LoggingLevelTemplateInvocationContext implements ClassTemplateInvocationCo
      * }</pre>
      *
      * @param loggings        the list of {@link Logging} instances to configure
-     * @param loggerName      the logger names to apply the level to
+     * @param loggerNames     the logger names to apply the level to
      * @param level           the logging level string (e.g. "DEBUG", "INFO")
      * @param index           the zero-based index of this level in the levels array
      * @param isClassTemplate {@code true} if this is a class template context
      *
      */
-    LoggingLevelTemplateInvocationContext(List<Logging> loggings, String[] loggerName, String level, int index, boolean isClassTemplate) {
-        this.loggins = loggings;
-        this.loggerName = loggerName;
+    LoggingLevelTemplateInvocationContext(List<Logging> loggings, String[] loggerNames, String level, int index, boolean isClassTemplate) {
+        this.loggings = loggings;
+        this.loggerNames = loggerNames;
         this.level = level;
         this.index = index;
         this.isClassTemplate = isClassTemplate;
@@ -99,7 +99,7 @@ class LoggingLevelTemplateInvocationContext implements ClassTemplateInvocationCo
     @Override
     public List<Extension> getAdditionalExtensions() {
         List<Extension> extensions = newArrayList(this.isClassTemplate ? 2 : 1);
-        extensions.add(new LoggingLevelCallback(this.loggins, this.loggerName, this.level));
+        extensions.add(new LoggingLevelCallback(this.loggings, this.loggerNames, this.level));
         if (this.isClassTemplate) {
             extensions.add(new LoggingLevelParameterResolver(this.level, this.index));
         }

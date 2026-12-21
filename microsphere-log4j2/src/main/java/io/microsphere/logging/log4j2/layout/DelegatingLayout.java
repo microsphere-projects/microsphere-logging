@@ -22,6 +22,7 @@ import org.apache.logging.log4j.core.layout.ByteBufferDestination;
 
 import java.io.Serializable;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Delegating {@link Layout}
@@ -32,7 +33,7 @@ import java.util.Map;
  */
 public class DelegatingLayout<T extends Serializable> implements Layout<T> {
 
-    private Layout<T> delegate;
+    private volatile Layout<T> delegate;
 
     /**
      * Creates a new {@link DelegatingLayout} wrapping the given delegate {@link Layout}.
@@ -43,11 +44,11 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      *   DelegatingLayout<String> layout = new DelegatingLayout<>(patternLayout);
      * }</pre>
      *
-     * @param delegate the {@link Layout} to delegate to
-     *
+     * @param delegate the {@link Layout} to delegate to; must not be {@code null}
+     * @throws NullPointerException if {@code delegate} is {@code null}
      */
     public DelegatingLayout(Layout<T> delegate) {
-        this.delegate = delegate;
+        this.delegate = Objects.requireNonNull(delegate, "The 'delegate' must not be null");
     }
 
     /**
@@ -59,8 +60,18 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      *   DelegatingLayout<String> layout = new DelegatingLayout<>();
      *   layout.setDelegate(PatternLayout.newBuilder().withPattern("%m").build());
      * }</pre>
+     *
+     * @throws IllegalStateException if any method is invoked before the delegate is set
      */
     public DelegatingLayout() {
+    }
+
+    private Layout<T> requiredDelegate() {
+        Layout<T> delegate = this.delegate;
+        if (delegate == null) {
+            throw new IllegalStateException("The 'delegate' Layout has not been set");
+        }
+        return delegate;
     }
 
     /**
@@ -74,7 +85,7 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      */
     @Override
     public byte[] getFooter() {
-        return delegate.getFooter();
+        return requiredDelegate().getFooter();
     }
 
     /**
@@ -88,7 +99,7 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      */
     @Override
     public byte[] getHeader() {
-        return delegate.getHeader();
+        return requiredDelegate().getHeader();
     }
 
     /**
@@ -102,7 +113,7 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      */
     @Override
     public byte[] toByteArray(LogEvent event) {
-        return delegate.toByteArray(event);
+        return requiredDelegate().toByteArray(event);
     }
 
     /**
@@ -116,7 +127,7 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      */
     @Override
     public T toSerializable(LogEvent event) {
-        return delegate.toSerializable(event);
+        return requiredDelegate().toSerializable(event);
     }
 
     /**
@@ -130,7 +141,7 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      */
     @Override
     public String getContentType() {
-        return delegate.getContentType();
+        return requiredDelegate().getContentType();
     }
 
     /**
@@ -144,7 +155,7 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      */
     @Override
     public Map<String, String> getContentFormat() {
-        return delegate.getContentFormat();
+        return requiredDelegate().getContentFormat();
     }
 
     /**
@@ -158,7 +169,7 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      */
     @Override
     public void encode(LogEvent source, ByteBufferDestination destination) {
-        delegate.encode(source, destination);
+        requiredDelegate().encode(source, destination);
     }
 
     /**
@@ -186,10 +197,11 @@ public class DelegatingLayout<T extends Serializable> implements Layout<T> {
      *   layout.setDelegate(PatternLayout.newBuilder().withPattern("%d %m").build());
      * }</pre>
      *
-     * @param delegate the new delegate {@link Layout}
+     * @param delegate the new delegate {@link Layout}; must not be {@code null}
+     * @throws NullPointerException if {@code delegate} is {@code null}
      *
      */
     public void setDelegate(Layout<T> delegate) {
-        this.delegate = delegate;
+        this.delegate = Objects.requireNonNull(delegate, "The 'delegate' must not be null");
     }
 }

@@ -31,7 +31,6 @@ import static io.microsphere.logging.log4j2.Log4j2Logging.PRIORITY;
 import static org.apache.logging.log4j.LogManager.ROOT_LOGGER_NAME;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -107,7 +106,7 @@ class Log4j2LoggingTest {
         assertEquals("io.microsphere", this.logging.getParentLoggerName("io.microsphere.logging"));
         assertEquals("io", this.logging.getParentLoggerName("io.microsphere"));
         assertEquals(ROOT_LOGGER_NAME, this.logging.getParentLoggerName("io"));
-        assertNull(this.logging.getParentLoggerName(ROOT_LOGGER_NAME));
+        assertEquals("", this.logging.getParentLoggerName(ROOT_LOGGER_NAME));
     }
 
     @Test

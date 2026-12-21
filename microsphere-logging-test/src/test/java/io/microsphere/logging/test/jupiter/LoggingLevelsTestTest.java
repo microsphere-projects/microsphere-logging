@@ -38,8 +38,8 @@ class LoggingLevelsTestTest {
     @LoggingLevelsTest(loggingClasses = {LoggingLevelsTest.class, LoggingLevelsTestTest.class},
             levels = {"WARN", "ERROR"})
     void test() {
-        List<Logging> loggins = loadAll();
-        for (Logging logging : loggins) {
+        List<Logging> loggings = loadAll();
+        for (Logging logging : loggings) {
             String loggerName = LoggingLevelsTest.class.getName();
             assertNotEquals("INFO", logging.getLoggerLevel(loggerName));
         }

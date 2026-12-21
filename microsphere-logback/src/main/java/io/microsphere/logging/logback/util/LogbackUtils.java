@@ -22,6 +22,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.LoggerContext;
 import io.microsphere.annotation.Nonnull;
 import io.microsphere.annotation.Nullable;
+import org.slf4j.ILoggerFactory;
 
 import static ch.qos.logback.classic.Level.toLevel;
 import static org.slf4j.LoggerFactory.getILoggerFactory;
@@ -35,7 +36,15 @@ import static org.slf4j.LoggerFactory.getILoggerFactory;
  */
 public abstract class LogbackUtils {
 
-    static final LoggerContext loggerContext = (LoggerContext) getILoggerFactory();
+    static final LoggerContext loggerContext = requireLogbackContext(getILoggerFactory());
+
+    static LoggerContext requireLogbackContext(ILoggerFactory factory) {
+        if (factory instanceof LoggerContext) {
+            return (LoggerContext) factory;
+        }
+        throw new IllegalStateException("Logback is required as the active SLF4J binding, however the actual ILoggerFactory is: "
+                + (factory == null ? "null" : factory.getClass().getName()));
+    }
 
     /**
      * Get the LoggerContext
@@ -103,7 +112,9 @@ public abstract class LogbackUtils {
      * Set the Level of Logger by the specified logger name
      *
      * @param loggerName Logger name
-     * @param levelName  level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelName  level string; if it's <code>null</code>, the level of the logger will be removed
+     *                   and the effective level will be inherited from its nearest ancestor
+     * @throws IllegalArgumentException if {@code levelName} is not a valid level name
      */
     public static void setLoggerLevel(String loggerName, String levelName) {
         Logger logger = getLogger(loggerName);
@@ -114,19 +125,33 @@ public abstract class LogbackUtils {
      * Set the Level of Logger
      *
      * @param logger      Logger
-     * @param levelString level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelString level string; if it's <code>null</code>, the level of the logger will be removed
+     *                    and the effective level will be inherited from its nearest ancestor
+     * @throws IllegalArgumentException if {@code levelString} is not a valid level name
      */
     public static void setLoggerLevel(@Nullable Logger logger, @Nullable String levelString) {
-        setLoggerLevel(logger, toLevel(levelString));
+        if (logger == null) {
+            return;
+        }
+        if (levelString == null) {
+            setLoggerLevel(logger, (Level) null);
+            return;
+        }
+        Level level = toLevel(levelString, null);
+        if (level == null) {
+            throw new IllegalArgumentException("The level string '" + levelString + "' is invalid");
+        }
+        setLoggerLevel(logger, level);
     }
 
     /**
      * Set the Level of Logger
      *
      * @param logger Logger
-     * @param level  level
+     * @param level  level; if it's <code>null</code>, the effective level of the logger
+     *               will be inherited from its nearest ancestor with a specific (non-null) level value
      */
-    public static void setLoggerLevel(@Nullable Logger logger, @Nonnull Level level) {
+    public static void setLoggerLevel(@Nullable Logger logger, @Nullable Level level) {
         if (logger != null) {
             logger.setLevel(level);
         }

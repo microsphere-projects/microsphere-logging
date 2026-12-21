@@ -34,7 +34,7 @@ import static java.util.stream.Stream.of;
  */
 public class DefaultLoggingLevelsResolver implements LoggingLevelsResolver {
 
-    public static DefaultLoggingLevelsResolver INSTANCE = new DefaultLoggingLevelsResolver();
+    public static final DefaultLoggingLevelsResolver INSTANCE = new DefaultLoggingLevelsResolver();
 
     /**
      * Protected constructor for singleton instance.
