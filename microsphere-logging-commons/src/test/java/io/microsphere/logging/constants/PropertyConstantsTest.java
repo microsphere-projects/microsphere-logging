@@ -24,7 +24,7 @@ import static io.microsphere.logging.constants.PropertyConstants.MICROSPHERE_LOG
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * {@link PropertyConstants} Testt
+ * {@link PropertyConstants} Test
  *
  * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @see PropertyConstants

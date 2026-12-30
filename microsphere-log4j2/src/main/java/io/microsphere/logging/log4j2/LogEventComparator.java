@@ -23,7 +23,7 @@ import java.util.Comparator;
 /**
  * The {@link Comparator} for {@link LogEvent} based on logging time
  *
- * @author <a href="mailto:mercyblitz@gmail.com">Mercy<a/>
+ * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @see LogEvent#getTimeMillis()
  * @since 1.0.0
  */

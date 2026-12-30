@@ -26,7 +26,7 @@ import java.util.Map;
 /**
  * Delegating {@link Layout}
  *
- * @author <a href="mailto:mercyblitz@gmail.com">Mercy<a/>
+ * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @see Layout
  * @since 1.0.0
  */
