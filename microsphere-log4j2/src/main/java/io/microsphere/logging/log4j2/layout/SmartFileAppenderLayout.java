@@ -37,7 +37,7 @@ import static org.apache.logging.log4j.core.layout.PatternLayout.newBuilder;
 /**
  * Smart {@link Layout} to select {@link Layout} from {@link FileAppender} or {@link RollingFileAppender}
  *
- * @author <a href="mailto:mercyblitz@gmail.com">Mercy<a/>
+ * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @see Layout
  * @see FileAppender
  * @see RollingFileAppender

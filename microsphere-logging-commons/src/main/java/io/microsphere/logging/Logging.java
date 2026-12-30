@@ -30,7 +30,7 @@ import static io.microsphere.constants.SymbolConstants.DOT;
 /**
  * The management interface for the logging facility.
  * <p>
- * The most methods are compatible with {@link LoggingMXBean}
+ * Most of the methods are compatible with {@link LoggingMXBean}
  *
  * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @see LoggingMXBean
