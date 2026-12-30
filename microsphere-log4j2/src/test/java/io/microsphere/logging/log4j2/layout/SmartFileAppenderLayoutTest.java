@@ -18,7 +18,6 @@
 package io.microsphere.logging.log4j2.layout;
 
 import io.microsphere.logging.log4j2.appender.InMemoryAppender;
-import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.Layout;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.LoggerContext;
@@ -32,9 +31,14 @@ import org.junit.jupiter.api.Test;
 
 import java.io.Serializable;
 import java.nio.ByteBuffer;
-import java.util.Collections;
 import java.util.Map;
 
+import static io.microsphere.logging.log4j2.layout.SmartFileAppenderLayout.DEFAULT_LAYOUT;
+import static java.lang.String.valueOf;
+import static java.nio.ByteBuffer.allocate;
+import static java.util.Collections.singletonMap;
+import static org.apache.logging.log4j.Level.ALL;
+import static org.apache.logging.log4j.Level.INFO;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -72,38 +76,38 @@ class SmartFileAppenderLayoutTest {
 
         try {
             LoggerConfig rootConfig = configuration.getRootLogger();
-            rootConfig.addAppender(rootFileAppender, Level.INFO, null);
+            rootConfig.addAppender(rootFileAppender, INFO, null);
 
-            LoggerConfig childConfig = new LoggerConfig("a.b.c", Level.INFO, true);
-            childConfig.addAppender(inMemoryAppender, Level.INFO, null);
+            LoggerConfig childConfig = new LoggerConfig("a.b.c", INFO, true);
+            childConfig.addAppender(inMemoryAppender, INFO, null);
             configuration.addLogger("a.b.c", childConfig);
 
-            LoggerConfig orphanConfig = new LoggerConfig("x.y.z", Level.INFO, true);
+            LoggerConfig orphanConfig = new LoggerConfig("x.y.z", INFO, true);
             configuration.addLogger("x.y.z", orphanConfig);
 
             context.updateLoggers();
 
             SmartFileAppenderLayout<Serializable> layout = new SmartFileAppenderLayout<>(context);
 
-            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.getFooter(), layout.getFooter());
-            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.getHeader(), layout.getHeader());
-            assertEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.getContentType(), layout.getContentType());
-            assertEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.getContentFormat(), layout.getContentFormat());
+            assertArrayEquals(DEFAULT_LAYOUT.getFooter(), layout.getFooter());
+            assertArrayEquals(DEFAULT_LAYOUT.getHeader(), layout.getHeader());
+            assertEquals(DEFAULT_LAYOUT.getContentType(), layout.getContentType());
+            assertEquals(DEFAULT_LAYOUT.getContentFormat(), layout.getContentFormat());
 
             LogEvent childEvent = event("a.b.c", "m1");
-            assertEquals("m1", String.valueOf(layout.toSerializable(childEvent)));
+            assertEquals("m1", valueOf(layout.toSerializable(childEvent)));
 
             TestDestination d1 = new TestDestination();
             layout.encode(childEvent, d1);
             assertTrue(d1.written > 0);
 
             LogEvent orphanEvent = event("x.y.z", "orphan");
-            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toByteArray(orphanEvent), layout.toByteArray(orphanEvent));
-            assertEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(orphanEvent), layout.toSerializable(orphanEvent));
+            assertArrayEquals(DEFAULT_LAYOUT.toByteArray(orphanEvent), layout.toByteArray(orphanEvent));
+            assertEquals(DEFAULT_LAYOUT.toSerializable(orphanEvent), layout.toSerializable(orphanEvent));
 
             LogEvent unknownEvent = event("unknown.logger", "unknown");
-            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toByteArray(unknownEvent), layout.toByteArray(unknownEvent));
-            assertEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(unknownEvent), layout.toSerializable(unknownEvent));
+            assertArrayEquals(DEFAULT_LAYOUT.toByteArray(unknownEvent), layout.toByteArray(unknownEvent));
+            assertEquals(DEFAULT_LAYOUT.toSerializable(unknownEvent), layout.toSerializable(unknownEvent));
 
             TestDestination d2 = new TestDestination();
             layout.encode(unknownEvent, d2);
@@ -155,9 +159,9 @@ class SmartFileAppenderLayoutTest {
         configuration.addAppender(rollingAppender);
 
         try {
-            LoggerConfig loggerConfig = new LoggerConfig("p.q.r", Level.INFO, true);
-            loggerConfig.addAppender(fileAppender, Level.INFO, null);
-            loggerConfig.addAppender(rollingAppender, Level.INFO, null);
+            LoggerConfig loggerConfig = new LoggerConfig("p.q.r", INFO, true);
+            loggerConfig.addAppender(fileAppender, INFO, null);
+            loggerConfig.addAppender(rollingAppender, INFO, null);
             configuration.addLogger("p.q.r", loggerConfig);
 
             context.updateLoggers();
@@ -166,8 +170,8 @@ class SmartFileAppenderLayoutTest {
 
             // After
             LogEvent event = event("p.q.r", "prefer-rolling");
-            String actual = String.valueOf(layout.toSerializable(event));
-            String fileValue = String.valueOf(fileLayout.toSerializable(event));
+            String actual = valueOf(layout.toSerializable(event));
+            String fileValue = valueOf(fileLayout.toSerializable(event));
             assertNotEquals(fileValue, actual);
 
             TestDestination destination = new TestDestination();
@@ -192,7 +196,7 @@ class SmartFileAppenderLayoutTest {
         }
         InMemoryAppender inMemoryAppender = new InMemoryAppender();
         inMemoryAppender.start();
-        rootConfig.addAppender(inMemoryAppender, Level.ALL, null);
+        rootConfig.addAppender(inMemoryAppender, ALL, null);
 
         try {
             context.updateLoggers();
@@ -202,10 +206,10 @@ class SmartFileAppenderLayoutTest {
             // Root logger has only InMemory appender (removed by NAME), so appendersMap is empty.
             // Root's parent is null, so selectAppender returns null → DEFAULT_LAYOUT is used.
             LogEvent rootEvent = event("", "root-message");
-            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toByteArray(rootEvent), layout.toByteArray(rootEvent));
+            assertArrayEquals(DEFAULT_LAYOUT.toByteArray(rootEvent), layout.toByteArray(rootEvent));
             assertEquals(
-                    String.valueOf(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(rootEvent)),
-                    String.valueOf(layout.toSerializable(rootEvent))
+                    valueOf(DEFAULT_LAYOUT.toSerializable(rootEvent)),
+                    valueOf(layout.toSerializable(rootEvent))
             );
         } finally {
             inMemoryAppender.stop();
@@ -223,8 +227,8 @@ class SmartFileAppenderLayoutTest {
         configuration.addAppender(nullLayoutAppender);
 
         try {
-            LoggerConfig loggerConfig = new LoggerConfig("n.l", Level.INFO, true);
-            loggerConfig.addAppender(nullLayoutAppender, Level.INFO, null);
+            LoggerConfig loggerConfig = new LoggerConfig("n.l", INFO, true);
+            loggerConfig.addAppender(nullLayoutAppender, INFO, null);
             configuration.addLogger("n.l", loggerConfig);
 
             context.updateLoggers();
@@ -232,10 +236,10 @@ class SmartFileAppenderLayoutTest {
             SmartFileAppenderLayout<Serializable> layout = new SmartFileAppenderLayout<>(context);
 
             LogEvent event = event("n.l", "msg-null-layout");
-            assertArrayEquals(SmartFileAppenderLayout.DEFAULT_LAYOUT.toByteArray(event), layout.toByteArray(event));
+            assertArrayEquals(DEFAULT_LAYOUT.toByteArray(event), layout.toByteArray(event));
             assertEquals(
-                    String.valueOf(SmartFileAppenderLayout.DEFAULT_LAYOUT.toSerializable(event)),
-                    String.valueOf(layout.toSerializable(event))
+                    valueOf(DEFAULT_LAYOUT.toSerializable(event)),
+                    valueOf(layout.toSerializable(event))
             );
 
             TestDestination destination = new TestDestination();
@@ -251,7 +255,7 @@ class SmartFileAppenderLayoutTest {
         return Log4jLogEvent.newBuilder()
                 .setLoggerName(loggerName)
                 .setLoggerFqcn(SmartFileAppenderLayoutTest.class.getName())
-                .setLevel(Level.INFO)
+                .setLevel(INFO)
                 .setMessage(new SimpleMessage(msg))
                 .build();
     }
@@ -290,7 +294,7 @@ class SmartFileAppenderLayoutTest {
 
         @Override
         public Map<String, String> getContentFormat() {
-            return Collections.singletonMap("marker", marker);
+            return singletonMap("marker", marker);
         }
 
         @Override
@@ -301,7 +305,7 @@ class SmartFileAppenderLayoutTest {
     }
 
     private static final class TestDestination implements ByteBufferDestination {
-        private ByteBuffer buffer = ByteBuffer.allocate(64);
+        private ByteBuffer buffer = allocate(64);
         private int written;
 
         @Override

@@ -18,7 +18,6 @@
 package io.microsphere.logging.log4j2.util;
 
 import org.apache.logging.log4j.Level;
-import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.ErrorHandler;
 import org.apache.logging.log4j.core.Layout;
@@ -27,7 +26,6 @@ import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.config.Configuration;
-import org.apache.logging.log4j.core.layout.PatternLayout;
 import org.junit.jupiter.api.Test;
 
 import java.io.Serializable;
@@ -36,14 +34,25 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static io.microsphere.collection.ListUtils.newArrayList;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.addAppender;
+import static io.microsphere.logging.log4j2.util.Log4j2Utils.addAppenderForAllLoggers;
+import static io.microsphere.logging.log4j2.util.Log4j2Utils.doInLogger;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.findAppender;
+import static io.microsphere.logging.log4j2.util.Log4j2Utils.getConfiguration;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.getLevel;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.getLevelString;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.getLogger;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.getLoggerContext;
+import static io.microsphere.logging.log4j2.util.Log4j2Utils.getLoggers;
+import static io.microsphere.logging.log4j2.util.Log4j2Utils.removeAppender;
+import static io.microsphere.logging.log4j2.util.Log4j2Utils.removeAppenderForAllLoggers;
 import static io.microsphere.logging.log4j2.util.Log4j2Utils.setLoggerLevel;
+import static org.apache.logging.log4j.Level.DEBUG;
+import static org.apache.logging.log4j.Level.ERROR;
 import static org.apache.logging.log4j.Level.INFO;
 import static org.apache.logging.log4j.Level.TRACE;
+import static org.apache.logging.log4j.Level.WARN;
+import static org.apache.logging.log4j.LogManager.getContext;
+import static org.apache.logging.log4j.core.layout.PatternLayout.newBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -62,7 +71,7 @@ class Log4j2UtilsTest {
 
     @Test
     void testGetLoggerContext() {
-        assertSame(LogManager.getContext(false), getLoggerContext());
+        assertSame(getContext(false), getLoggerContext());
     }
 
     @Test
@@ -106,37 +115,37 @@ class Log4j2UtilsTest {
 
     @Test
     void shouldCoverGettersAndLevels() {
-        Logger logger = Log4j2Utils.getLogger(Log4j2UtilsTest.class.getName());
+        Logger logger = getLogger(Log4j2UtilsTest.class.getName());
         assertNotNull(logger);
 
-        assertEquals(logger, Log4j2Utils.getLogger(Log4j2UtilsTest.class.getName()));
-        assertEquals(logger, Log4j2Utils.getLogger(Log4j2UtilsTest.class));
+        assertEquals(logger, getLogger(Log4j2UtilsTest.class.getName()));
+        assertEquals(logger, getLogger(Log4j2UtilsTest.class));
 
-        assertNotNull(Log4j2Utils.getConfiguration());
-        assertNotNull(Log4j2Utils.getLoggerContext());
-        assertNotNull(Log4j2Utils.getLoggers());
+        assertNotNull(getConfiguration());
+        assertNotNull(getLoggerContext());
+        assertNotNull(getLoggers());
 
         Level oldLevel = logger.getLevel();
         try {
-            Log4j2Utils.setLoggerLevel(logger, Level.WARN);
-            assertEquals(Level.WARN, Log4j2Utils.getLevel(logger));
-            assertEquals("WARN", Log4j2Utils.getLevelString(logger.getName()));
+            setLoggerLevel(logger, WARN);
+            assertEquals(WARN, getLevel(logger));
+            assertEquals("WARN", getLevelString(logger.getName()));
 
-            Log4j2Utils.setLoggerLevel(logger, "ERROR");
-            assertEquals(Level.ERROR, Log4j2Utils.getLevel(logger));
+            setLoggerLevel(logger, "ERROR");
+            assertEquals(ERROR, getLevel(logger));
 
             // null string -> toLevel(null) => DEBUG
-            Log4j2Utils.setLoggerLevel(logger, (String) null);
-            assertEquals(Level.DEBUG, Log4j2Utils.getLevel(logger));
+            setLoggerLevel(logger, (String) null);
+            assertEquals(DEBUG, getLevel(logger));
 
             // null logger branches
-            assertNull(Log4j2Utils.getLevel((Logger) null));
-            Log4j2Utils.setLoggerLevel((Logger) null, Level.INFO);
-            Log4j2Utils.setLoggerLevel((Logger) null, "INFO");
+            assertNull(getLevel((Logger) null));
+            setLoggerLevel((Logger) null, INFO);
+            setLoggerLevel((Logger) null, "INFO");
 
             // level string conversions
-            assertNull(Log4j2Utils.getLevelString((Level) null));
-            assertEquals("INFO", Log4j2Utils.getLevelString(Level.INFO));
+            assertNull(getLevelString((Level) null));
+            assertEquals("INFO", getLevelString(INFO));
         } finally {
             logger.setLevel(oldLevel);
         }
@@ -145,16 +154,16 @@ class Log4j2UtilsTest {
     @Test
     void shouldCoverDoInLoggerAndFindAppender() {
         AtomicInteger count = new AtomicInteger();
-        Log4j2Utils.doInLogger(l -> count.incrementAndGet());
+        doInLogger(l -> count.incrementAndGet());
         assertTrue(count.get() >= 0);
 
-        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        LoggerContext context = (LoggerContext) getContext(false);
         Configuration configuration = context.getConfiguration();
 
         TestAppender appender = new TestAppender("findMe");
         appender.start();
         configuration.addAppender(appender);
-        context.getRootLogger().get().addAppender(appender, Level.INFO, null);
+        context.getRootLogger().get().addAppender(appender, INFO, null);
         context.updateLoggers();
 
         try {
@@ -171,7 +180,7 @@ class Log4j2UtilsTest {
 
     @Test
     void shouldCoverAddRemoveAppenderStaticHelpers() {
-        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        LoggerContext context = (LoggerContext) getContext(false);
         List<Logger> targets = newArrayList();
         targets.add(context.getRootLogger());
 
@@ -182,21 +191,21 @@ class Log4j2UtilsTest {
         assertTrue(appender.isStarted());
         assertNotNull(findAppender("helperAppender"));
 
-        Log4j2Utils.removeAppender(appender, targets);
+        removeAppender(appender, targets);
         assertTrue(appender.isStopped());
 
         // add/remove for all loggers
         TestAppender appenderAll = new TestAppender("helperAppenderAll");
-        Log4j2Utils.addAppenderForAllLoggers(appenderAll);
+        addAppenderForAllLoggers(appenderAll);
         assertNotNull(findAppender("helperAppenderAll"));
 
-        Log4j2Utils.removeAppenderForAllLoggers(appenderAll);
+        removeAppenderForAllLoggers(appenderAll);
         assertNull(findAppender("helperAppenderAll"));
     }
 
     @Test
     void shouldCoverAddRemoveAppenderNullGuardsAndLifecycleBranches() {
-        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        LoggerContext context = (LoggerContext) getContext(false);
         List<Logger> targets = newArrayList();
         targets.add(context.getRootLogger());
 
@@ -204,9 +213,9 @@ class Log4j2UtilsTest {
         addAppender(null, null, null);
         addAppender(context, null, targets);
         addAppender(context, new TestAppender("x1"), null);
-        Log4j2Utils.removeAppender(null, null, null);
-        Log4j2Utils.removeAppender(context, null, targets);
-        Log4j2Utils.removeAppender(context, new TestAppender("x2"), null);
+        removeAppender(null, null, null);
+        removeAppender(context, null, targets);
+        removeAppender(context, new TestAppender("x2"), null);
 
         // branch: appender already started -> start() not called again
         TestAppender startedAppender = new TestAppender("alreadyStarted");
@@ -216,7 +225,7 @@ class Log4j2UtilsTest {
 
         // branch: appender already stopped -> stop() not called again path
         startedAppender.stop();
-        Log4j2Utils.removeAppender(context, startedAppender, targets);
+        removeAppender(context, startedAppender, targets);
     }
 
     private static final class TestAppender implements Appender {
@@ -240,7 +249,7 @@ class Log4j2UtilsTest {
 
         @Override
         public Layout<? extends Serializable> getLayout() {
-            return PatternLayout.newBuilder().withPattern("%m").build();
+            return newBuilder().withPattern("%m").build();
         }
 
         @Override

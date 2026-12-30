@@ -16,14 +16,14 @@
  */
 package io.microsphere.logging.log4j2;
 
-import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.LogEvent;
-import org.apache.logging.log4j.core.impl.Log4jLogEvent;
 import org.apache.logging.log4j.core.time.MutableInstant;
 import org.apache.logging.log4j.message.SimpleMessage;
 import org.junit.jupiter.api.Test;
 
 import static io.microsphere.logging.log4j2.LogEventComparator.INSTANCE;
+import static org.apache.logging.log4j.Level.INFO;
+import static org.apache.logging.log4j.core.impl.Log4jLogEvent.newBuilder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -92,10 +92,10 @@ class LogEventComparatorTest {
     }
 
     private static LogEvent newEventWithMillis(long timeMillis) {
-        return Log4jLogEvent.newBuilder()
+        return newBuilder()
                 .setLoggerName("test.logger")
                 .setLoggerFqcn(LogEventComparatorTest.class.getName())
-                .setLevel(Level.INFO)
+                .setLevel(INFO)
                 .setMessage(new SimpleMessage("test"))
                 .setTimeMillis(timeMillis)
                 .build();
@@ -104,10 +104,10 @@ class LogEventComparatorTest {
     private static LogEvent newEventWithInstant(long epochMillis, int nanoOfMillisecond) {
         MutableInstant instant = new MutableInstant();
         instant.initFromEpochMilli(epochMillis, nanoOfMillisecond);
-        return Log4jLogEvent.newBuilder()
+        return newBuilder()
                 .setLoggerName("test.logger")
                 .setLoggerFqcn(LogEventComparatorTest.class.getName())
-                .setLevel(Level.INFO)
+                .setLevel(INFO)
                 .setMessage(new SimpleMessage("test"))
                 .setInstant(instant)
                 .build();
