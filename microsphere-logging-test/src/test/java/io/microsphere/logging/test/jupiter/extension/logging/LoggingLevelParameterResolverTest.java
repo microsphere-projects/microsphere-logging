@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static io.microsphere.collection.Lists.ofList;
+import static java.util.Optional.empty;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -118,7 +119,7 @@ class LoggingLevelParameterResolverTest {
 
             @Override
             public Optional<Object> getTarget() {
-                return Optional.empty();
+                return empty();
             }
 
             @Override
@@ -128,7 +129,7 @@ class LoggingLevelParameterResolverTest {
 
             @Override
             public <A extends Annotation> Optional<A> findAnnotation(Class<A> annotationType) {
-                return Optional.empty();
+                return empty();
             }
 
             @Override

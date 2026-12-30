@@ -23,10 +23,10 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 
-import javax.xml.parsers.DocumentBuilderFactory;
 
+import static java.nio.file.Paths.get;
+import static javax.xml.parsers.DocumentBuilderFactory.newInstance;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,10 +49,10 @@ class MicrosphereJavaCoreDependencyTest {
 
     @Test
     void testMicrosphereJavaCoreIsNotOptional() throws Exception {
-        final Path root = Paths.get("").toAbsolutePath().getParent();
+        final Path root = get("").toAbsolutePath().getParent();
         for (final String module : MODULES) {
             final Path pom = root.resolve(module).resolve("pom.xml");
-            final Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
+            final Document document = newInstance().newDocumentBuilder().parse(pom.toFile());
             final NodeList dependencies = document.getElementsByTagName("dependency");
             boolean found = false;
             for (int i = 0; i < dependencies.getLength(); i++) {
