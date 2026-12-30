@@ -16,18 +16,19 @@
  */
 package io.microsphere.logging.log4j2.layout;
 
-import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.Layout;
 import org.apache.logging.log4j.core.LogEvent;
-import org.apache.logging.log4j.core.impl.Log4jLogEvent;
 import org.apache.logging.log4j.core.layout.ByteBufferDestination;
 import org.apache.logging.log4j.message.SimpleMessage;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
-import java.util.Collections;
 import java.util.Map;
 
+import static java.nio.ByteBuffer.allocate;
+import static java.util.Collections.singletonMap;
+import static org.apache.logging.log4j.Level.INFO;
+import static org.apache.logging.log4j.core.impl.Log4jLogEvent.newBuilder;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -71,10 +72,10 @@ class DelegatingLayoutTest {
     }
 
     private static LogEvent newEvent(String message) {
-        return Log4jLogEvent.newBuilder()
+        return newBuilder()
                 .setLoggerName("test.logger")
                 .setLoggerFqcn(DelegatingLayoutTest.class.getName())
-                .setLevel(Level.INFO)
+                .setLevel(INFO)
                 .setMessage(new SimpleMessage(message))
                 .build();
     }
@@ -85,7 +86,7 @@ class DelegatingLayoutTest {
         private final byte[] byteArray = new byte[]{5, 6};
         private final String serializableValue = "SER";
         private final String contentType = "text/plain";
-        private final Map<String, String> contentFormat = Collections.singletonMap("k", "v");
+        private final Map<String, String> contentFormat = singletonMap("k", "v");
 
         private boolean encodeCalled;
         private LogEvent lastEncodedEvent;
@@ -129,7 +130,7 @@ class DelegatingLayoutTest {
     }
 
     private static final class TestByteBufferDestination implements ByteBufferDestination {
-        private ByteBuffer buffer = ByteBuffer.allocate(32);
+        private ByteBuffer buffer = allocate(32);
         private int writtenBytes;
 
         @Override

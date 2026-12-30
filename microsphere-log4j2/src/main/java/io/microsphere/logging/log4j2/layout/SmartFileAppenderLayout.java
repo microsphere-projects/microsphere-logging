@@ -31,6 +31,7 @@ import java.util.Map;
 
 import static io.microsphere.collection.MapUtils.newHashMap;
 import static io.microsphere.logging.log4j2.appender.InMemoryAppender.NAME;
+import static java.util.Map.Entry;
 import static org.apache.logging.log4j.core.layout.PatternLayout.newBuilder;
 
 /**
@@ -100,7 +101,7 @@ public class SmartFileAppenderLayout<T extends Serializable> implements Layout<T
                 targetAppender = selectAppender(parentLogger, appenderClass);
             }
         } else {
-            for (Map.Entry<String, Appender> entry : appendersMap.entrySet()) {
+            for (Entry<String, Appender> entry : appendersMap.entrySet()) {
                 Appender appender = entry.getValue();
                 if (appenderClass.isAssignableFrom(appender.getClass())) {
                     targetAppender = appender;

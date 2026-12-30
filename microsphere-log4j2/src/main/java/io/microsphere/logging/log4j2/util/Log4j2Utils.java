@@ -20,7 +20,6 @@ import io.microsphere.annotation.Nonnull;
 import io.microsphere.annotation.Nullable;
 import io.microsphere.util.Utils;
 import org.apache.logging.log4j.Level;
-import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Appender;
 import org.apache.logging.log4j.core.Logger;
 import org.apache.logging.log4j.core.LoggerContext;
@@ -31,6 +30,7 @@ import java.util.Collection;
 import java.util.function.Consumer;
 
 import static org.apache.logging.log4j.Level.toLevel;
+import static org.apache.logging.log4j.LogManager.getContext;
 
 /**
  * The utilities class for Log4j2
@@ -179,7 +179,7 @@ public abstract class Log4j2Utils implements Utils {
      * @return non-null
      */
     public static LoggerContext getLoggerContext() {
-        return (LoggerContext) LogManager.getContext(false);
+        return (LoggerContext) getContext(false);
     }
 
     /**
