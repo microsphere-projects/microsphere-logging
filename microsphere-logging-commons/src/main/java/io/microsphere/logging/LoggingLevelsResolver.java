@@ -34,7 +34,7 @@ public interface LoggingLevelsResolver {
      * Get all logging levels based on the specified logging level class.
      *
      * @param levelClass the specified logging level class , for example the {@link Class} {@link java.util.logging.Level}
-     * @return allall logging levels , for example [TRACE , DEBUG , INFO , WARN , ERROR]
+     * @return all logging levels , for example [TRACE , DEBUG , INFO , WARN , ERROR]
      */
     @Nonnull
     Set<String> resolve(Class<?> levelClass);
