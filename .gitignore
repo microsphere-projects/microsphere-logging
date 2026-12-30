@@ -71,8 +71,8 @@ compiler/.gradle/*
 # Python
 __pycache__
 
+# Workbuddy
+.workbuddy/
+
 # others
 build.txt
-
-# Workbuddy
-/.workbuddy
