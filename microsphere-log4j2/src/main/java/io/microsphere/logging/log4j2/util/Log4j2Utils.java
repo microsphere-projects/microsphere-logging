@@ -108,7 +108,7 @@ public abstract class Log4j2Utils implements Utils {
      * Set the Level of Logger by the specified logger name
      *
      * @param loggerName Logger name
-     * @param levelName  level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelName  level string, if it's {@code null}, then {@link Level#DEBUG} will be taken.
      */
     public static void setLoggerLevel(String loggerName, String levelName) {
         Logger logger = getLogger(loggerName);
@@ -119,7 +119,7 @@ public abstract class Log4j2Utils implements Utils {
      * Set the Level of Logger
      *
      * @param logger      Logger
-     * @param levelString level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelString level string, if it's {@code null}, then {@link Level#DEBUG} will be taken.
      */
     public static void setLoggerLevel(@Nullable Logger logger, @Nullable String levelString) {
         setLoggerLevel(logger, toLevel(levelString));
@@ -166,7 +166,7 @@ public abstract class Log4j2Utils implements Utils {
      *
      * @param appenderName the name of {@link Appender}
      * @param <T>          the type of {@link Appender}
-     * @return <code>null</code> if can't be found
+     * @return {@code null} if can't be found
      */
     public static <T extends Appender> T findAppender(String appenderName) {
         Configuration configuration = getConfiguration();
