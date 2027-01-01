@@ -103,7 +103,7 @@ public abstract class LogbackUtils {
      * Set the Level of Logger by the specified logger name
      *
      * @param loggerName Logger name
-     * @param levelName  level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelName  level string, if it's {@code null}, then {@link Level#DEBUG} will be taken.
      */
     public static void setLoggerLevel(String loggerName, String levelName) {
         Logger logger = getLogger(loggerName);
@@ -114,7 +114,7 @@ public abstract class LogbackUtils {
      * Set the Level of Logger
      *
      * @param logger      Logger
-     * @param levelString level string, if it's <code>null</code>, then {@link Level#DEBUG} will be taken.
+     * @param levelString level string, if it's {@code null}, then {@link Level#DEBUG} will be taken.
      */
     public static void setLoggerLevel(@Nullable Logger logger, @Nullable String levelString) {
         setLoggerLevel(logger, toLevel(levelString));
